@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+.DS_Store
+node_modules/
+dist/
+__pycache__/
+.venv/
+
+# Superseded first draft, kept locally only
+NEW_PLATFORM_ARCHITECTURE_v1.md

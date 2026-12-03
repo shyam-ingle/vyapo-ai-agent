@@ -1,0 +1,12 @@
+# AI Lead Agent Platform
+
+WhatsApp lead agents for many businesses in different industries. A lead arrives from a Click-to-WhatsApp ad, the agent qualifies it, shares the right link and hands over to sales. Lead results go back to Meta through the Conversions API.
+
+**Status:** design stage. No code yet.
+
+| Document | Contents |
+|---|---|
+| [docs/STATUS.md](docs/STATUS.md) | Decisions, open items, next step |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Design and build plan |
+| [docs/EDTECH_CLIENT.md](docs/EDTECH_CLIENT.md) | First client and what we need from them |
+| [docs/ADMIN_PANEL_REUSE.md](docs/ADMIN_PANEL_REUSE.md) | Reusing the BKAI Vanika admin panel |

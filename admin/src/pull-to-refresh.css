@@ -1,0 +1,40 @@
+/* ── PULL TO REFRESH ─────────────────────────────────────────────── */
+.pull-indicator {
+    height: 0;
+    max-height: 0;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f0f2f5;
+    transition: height 0.2s cubic-bezier(0.4, 0, 0.2, 1), max-height 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.pull-indicator .spinner-icon {
+    color: #0B5F55;
+    width: 24px;
+    height: 24px;
+    opacity: 0;
+    transform: rotate(0deg);
+    transition: opacity 0.2s;
+}
+
+.pull-indicator.pulling .spinner-icon {
+    opacity: 1;
+}
+
+.pull-indicator.refreshing {
+    height: 50px;
+    max-height: 50px;
+}
+
+.pull-indicator.refreshing .spinner-icon {
+    opacity: 1;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    100% {
+        transform: rotate(360deg);
+    }
+}

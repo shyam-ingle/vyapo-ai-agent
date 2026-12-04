@@ -1,0 +1,47 @@
+/* Motion layer: animation only. No colours, sizes or layouts are changed here. */
+
+/* Bottom nav: active pill pops in, icon hops */
+.home-tab.on .home-tab-pill { animation: pill-pop .35s cubic-bezier(.3, 1.5, .5, 1); }
+.home-tab.on svg { animation: icon-hop .45s ease; }
+@keyframes pill-pop { from { transform: scaleX(.4); opacity: .3; } to { transform: none; opacity: 1; } }
+@keyframes icon-hop { 40% { transform: translateY(-4px) scale(1.12); } }
+
+/* Actionables badge: small wiggle every few seconds */
+.home-badge:not(.hidden) { animation: badge-wiggle 4s ease-in-out infinite; transform-origin: 50% 70%; }
+@keyframes badge-wiggle {
+  0%, 88%, 100% { transform: none; }
+  91% { transform: rotate(-14deg); }
+  94% { transform: rotate(12deg); }
+  97% { transform: rotate(-6deg); }
+}
+
+/* Inbox / actionables rows: staggered entry, new-lead flash */
+.row-enter { opacity: 0; animation: row-in .38s ease forwards; animation-delay: calc(var(--i, 0) * 45ms); }
+@keyframes row-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.row-new .home-row { animation: row-flash 2.2s ease-out; }
+@keyframes row-flash { 0%, 35% { background: #D9F5E4; } 100% { background: #fff; } }
+
+/* KPI value tick */
+.kpi-value.counting { animation: kpi-tick .3s ease; }
+@keyframes kpi-tick { 50% { transform: scale(1.08); } }
+
+/* Press feedback on controls (rows are left alone so swipe gestures stay untouched) */
+.home-tab, .home-chip, .kpi-card, .kpi-action, .actionable-row, .actionable-call-btn {
+  transition: transform .12s ease;
+}
+.home-tab:active, .home-chip:active, .kpi-card:active, .kpi-action:active,
+.actionable-row:active, .actionable-call-btn:active { transform: scale(.96); }
+
+/* Toast: springier entrance */
+#toast { transition: transform .4s cubic-bezier(.3, 1.4, .5, 1), opacity .2s, visibility 0s linear .4s; }
+#toast.show { transition: transform .4s cubic-bezier(.3, 1.4, .5, 1), opacity .2s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .home-tab.on .home-tab-pill, .home-tab.on svg, .home-badge, .row-enter, .row-new .home-row, .kpi-value.counting {
+    animation: none !important;
+  }
+  .row-enter { opacity: 1; }
+  .home-tab, .home-chip, .kpi-card, .kpi-action, .actionable-row, .actionable-call-btn, #toast { transition: none !important; }
+  .home-tab:active, .home-chip:active, .kpi-card:active, .kpi-action:active,
+  .actionable-row:active, .actionable-call-btn:active { transform: none; }
+}

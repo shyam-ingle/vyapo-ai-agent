@@ -2,6 +2,8 @@
 
 Source: the `bk-ai-vanika` repository, a sibling folder of this one. Based on a quick look on 2026-12-03, not a full audit.
 
+> Update 2026-12-04: done for the front end. See [ADMIN_PANEL_DESIGN.md](ADMIN_PANEL_DESIGN.md).
+
 ## Finding
 
 The wish was to copy the panel as it is. That will not work on its own:

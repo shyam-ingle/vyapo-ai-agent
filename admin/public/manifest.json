@@ -1,0 +1,37 @@
+{
+    "name": "Vyapo Admin",
+    "short_name": "Vyapo",
+    "description": "Admin Dashboard for managing WhatsApp and web guest chats across hotels",
+    "start_url": "/admin/",
+    "scope": "/admin/",
+    "display": "standalone",
+    "orientation": "portrait-primary",
+    "background_color": "#0B6B4F",
+    "theme_color": "#0B6B4F",
+    "icons": [
+        {
+            "src": "/admin/icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/admin/icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "/admin/icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/admin/icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}

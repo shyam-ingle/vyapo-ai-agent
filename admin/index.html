@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Vyapo Admin</title>
+
+  <link rel="manifest" href="/admin/manifest.json" />
+  <meta name="theme-color" content="#0B6B4F" />
+
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Vyapo Admin" />
+  <link rel="apple-touch-icon" href="/admin/apple-touch-icon.png" />
+
+  <!-- iOS launch (splash) screens, portrait -->
+  <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/admin/splash/splash-1320x2868.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/admin/splash/splash-1290x2796.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/admin/splash/splash-1206x2622.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/admin/splash/splash-1179x2556.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/admin/splash/splash-1284x2778.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/admin/splash/splash-1170x2532.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/admin/splash/splash-1125x2436.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/admin/splash/splash-1242x2688.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/admin/splash/splash-828x1792.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/admin/splash/splash-1242x2208.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/admin/splash/splash-750x1334.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/admin/splash/splash-2048x2732.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/admin/splash/splash-1668x2388.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/admin/splash/splash-1640x2360.png" />
+  <link rel="apple-touch-startup-image" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/admin/splash/splash-1620x2160.png" />
+
+  <meta name="description" content="Vyapo Admin - Manage lead chats across businesses" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+</head>
+
+<body>
+  <div id="login-screen" class="screen active">
+    <div class="login-bg">
+      <div class="login-card">
+        <div class="login-logo">V</div>
+        <h1 class="login-title" id="login-title">Vyapo Admin</h1>
+        <p class="login-subtitle">Lead Dashboard</p>
+        <input type="text" id="admin-username" placeholder="Username" class="login-input" />
+        <input type="password" id="admin-password" placeholder="Password" class="login-input" />
+        <button id="login-btn" class="login-btn">Login</button>
+        <p id="login-error" class="login-error hidden">Invalid credentials. Try again.</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="app-screen" class="screen hidden">
+    <div id="view-list" class="view active">
+      <div id="property-scrim" class="lead-scrim" aria-hidden="true"></div>
+      <div id="more-scrim" class="lead-scrim" aria-hidden="true"></div>
+
+      <div id="home-collapse" class="home-collapse">
+      <div class="chat-head-wrap">
+        <header class="home-hdr">
+          <button type="button" id="property-btn" class="home-property" aria-label="Switch business" aria-haspopup="listbox" aria-expanded="false" aria-controls="property-panel" disabled>
+            <span id="home-hdr-label" class="home-hdr-label">Business admin</span>
+            <span class="home-hdr-name">
+              <span id="admin-header-title" class="home-hdr-title">Vyapo Admin</span>
+              <svg id="property-chevron" class="home-chevron hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </span>
+          </button>
+          <button class="icon-btn" id="refresh-chats-btn" title="Refresh chats" aria-label="Refresh chats">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.52 14.74A8 8 0 1 1 13.39 4.12"/><path d="M16.8 4.7 12.9 1 11.9 6.9z" fill="currentColor" stroke-linejoin="round"/></svg>
+          </button>
+        </header>
+
+        <div class="lead-panel-anchor">
+          <section id="property-panel" class="lead-panel property-panel" aria-label="Switch business" aria-hidden="true">
+            <div class="property-panel-title">Switch property</div>
+            <div id="property-options" role="listbox" aria-label="Businesses"></div>
+            <button type="button" id="property-panel-handle" class="lead-panel-handle" aria-label="Close business list"><span></span></button>
+          </section>
+        </div>
+      </div>
+
+      <div class="home-search">
+        <label class="home-search-field">
+          <span class="visually-hidden">Search chats</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          <input type="search" id="chat-search" placeholder="Search name or number" class="home-search-input" autocomplete="off" />
+        </label>
+      </div>
+
+      </div>
+      <select id="property-select" class="hidden" aria-hidden="true" tabindex="-1"></select>
+
+      <div id="pull-indicator" class="pull-indicator">
+        <i data-lucide="refresh-cw" class="spinner-icon"></i>
+      </div>
+
+      <div id="status-chips" class="home-chips" role="group" aria-label="Filter by lead status">
+        <button type="button" class="home-chip on" data-status="">All</button>
+        <button type="button" class="home-chip" data-status="in_progress"><span class="home-chip-dot"></span>In progress</button>
+        <button type="button" class="home-chip" data-status="qualified"><span class="home-chip-dot"></span>Qualified</button>
+        <button type="button" class="home-chip" data-status="junk"><span class="home-chip-dot"></span>Junk</button>
+      </div>
+      <select id="status-filter" class="visually-hidden" tabindex="-1" aria-hidden="true">
+        <option value="">All Leads</option>
+        <option value="in_progress">In progress</option>
+        <option value="qualified">Qualified</option>
+        <option value="junk">Junk</option>
+      </select>
+
+
+      <div id="chat-list" class="chat-list">
+        <div class="skeleton-item">
+          <div class="skeleton-text">
+            <div class="skeleton-line wide"></div>
+            <div class="skeleton-line narrow"></div>
+            <div class="skeleton-line chip"></div>
+          </div>
+        </div>
+        <div class="skeleton-item">
+          <div class="skeleton-text">
+            <div class="skeleton-line wide"></div>
+            <div class="skeleton-line narrow"></div>
+            <div class="skeleton-line chip"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="status-sheet-scrim" class="lead-scrim" aria-hidden="true"></div>
+      <section id="status-sheet" class="status-sheet" role="dialog" aria-modal="true" aria-labelledby="status-sheet-title" aria-hidden="true">
+        <div class="status-sheet-head">
+          <h2 id="status-sheet-title">Set status</h2>
+          <p id="status-sheet-sub"></p>
+        </div>
+        <div id="status-sheet-options" class="status-sheet-options" role="group" aria-label="Lead status">
+          <button type="button" class="lead-opt" data-status="in_progress">In progress</button>
+          <button type="button" class="lead-opt" data-status="qualified">Qualified</button>
+          <button type="button" class="lead-opt" data-status="junk">Junk</button>
+        </div>
+        <button type="button" id="status-sheet-handle" class="lead-panel-handle" aria-label="Close"><span></span></button>
+      </section>
+
+      <nav class="home-nav" aria-label="Main">
+        <button type="button" class="home-tab on" id="tab-inbox" aria-current="page">
+          <span class="home-tab-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span>Inbox
+        </button>
+        <button type="button" class="home-tab" id="tab-actionables">
+          <span class="home-tab-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span>Actionables
+          <span id="actionables-badge" class="home-badge js-actionables-badge hidden" aria-label="Actionable leads">0</span>
+        </button>
+        <button type="button" class="home-tab" id="tab-dashboard">
+          <span class="home-tab-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></span>Dashboard
+        </button>
+        <button type="button" class="home-tab" id="main-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="main-dropdown-menu">
+          <span class="home-tab-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg></span>More
+        </button>
+      </nav>
+
+      <div id="main-dropdown-menu" class="more-menu hidden" role="menu" aria-label="More">
+        <button type="button" class="more-item" id="notifications-toggle-btn" role="menuitemcheckbox" aria-checked="false">
+          <i data-lucide="bell"></i> <span id="notifications-menu-label">Notifications</span>
+          <span class="more-state" id="notifications-state"></span>
+          <span class="more-switch" id="notifications-switch" aria-hidden="true"></span>
+        </button>
+        <div class="more-sep" role="separator"></div>
+        <button type="button" class="more-item danger" id="logout-btn" role="menuitem">
+          <i data-lucide="log-out"></i> Log out
+        </button>
+      </div>
+    </div>
+
+    <div id="view-dashboard" class="view slide-left dashboard-view" aria-hidden="true">
+      <div class="wa-header">
+        <button class="icon-btn" id="dash-back-btn">
+            <i data-lucide="arrow-left"></i>
+          </button>
+        <h2 class="wa-header-title">Dashboard</h2>
+      </div>
+      <div class="dashboard-content">
+        <div class="dashboard-toolbar">
+          <label for="date-range-select" class="dashboard-label">Date Range</label>
+          <select id="date-range-select" class="dashboard-range-select">
+            <option value="today">Today</option>
+            <option value="7d" selected>Last 7 Days</option>
+            <option value="30d">Last 30 Days</option>
+            <option value="month">This Month</option>
+          </select>
+        </div>
+        <button class="kpi-card kpi-action large" id="kpi-total-card" data-status="">
+          <h3 class="kpi-title">Total Leads</h3>
+          <p id="kpi-total" class="kpi-value kpi-total">0</p>
+        </button>
+        <div class="kpi-row">
+          <button class="kpi-card kpi-action" id="kpi-in_progress-card" data-status="in_progress">
+            <h3 class="kpi-title"><span class="kpi-dot"></span>In progress</h3>
+            <p id="kpi-in_progress" class="kpi-value kpi-in_progress">0</p>
+          </button>
+          <button class="kpi-card kpi-action" id="kpi-qualified-card" data-status="qualified">
+            <h3 class="kpi-title"><span class="kpi-dot"></span>Qualified</h3>
+            <p id="kpi-qualified" class="kpi-value kpi-qualified">0</p>
+          </button>
+          <button class="kpi-card kpi-action" id="kpi-junk-card" data-status="junk">
+            <h3 class="kpi-title"><span class="kpi-dot"></span>Junk</h3>
+            <p id="kpi-junk" class="kpi-value kpi-junk">0</p>
+          </button>
+        </div>
+      </div>
+      <nav class="home-nav home-nav-copy" aria-label="Main">
+    <button type="button" class="home-tab" data-tab="inbox">
+      <span class="home-tab-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span>Inbox
+    </button>
+    <button type="button" class="home-tab" data-tab="actionables">
+      <span class="home-tab-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span>Actionables
+      <span class="home-badge js-actionables-badge hidden" aria-label="Actionable leads">0</span>
+    </button>
+    <button type="button" class="home-tab on" data-tab="dashboard" aria-current="page">
+      <span class="home-tab-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></span>Dashboard
+    </button>
+    <button type="button" class="home-tab" data-tab="more">
+      <span class="home-tab-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg></span>More
+    </button>
+      </nav>
+    </div>
+
+
+    <div id="view-actionables" class="view slide-left dashboard-view" aria-hidden="true">
+      <div class="wa-header">
+        <button class="icon-btn" id="actionables-back-btn">
+            <i data-lucide="arrow-left"></i>
+          </button>
+        <h2 class="wa-header-title">Actionables</h2>
+      </div>
+      <div class="actionables-content">
+        <div class="actionables-table-head">
+          <span>Number</span>
+          <span>Name</span>
+          <span>Lead</span>
+          <span>Reason</span>
+          <span>Call</span>
+        </div>
+        <div id="actionables-list" class="actionables-list"></div>
+      </div>
+      <nav class="home-nav home-nav-copy" aria-label="Main">
+    <button type="button" class="home-tab" data-tab="inbox">
+      <span class="home-tab-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span>Inbox
+    </button>
+    <button type="button" class="home-tab on" data-tab="actionables" aria-current="page">
+      <span class="home-tab-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span>Actionables
+      <span class="home-badge js-actionables-badge hidden" aria-label="Actionable leads">0</span>
+    </button>
+    <button type="button" class="home-tab" data-tab="dashboard">
+      <span class="home-tab-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></span>Dashboard
+    </button>
+    <button type="button" class="home-tab" data-tab="more">
+      <span class="home-tab-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg></span>More
+    </button>
+      </nav>
+    </div>
+
+
+    <div id="view-chat" class="view slide-right">
+      <div id="lead-scrim" class="lead-scrim" aria-hidden="true"></div>
+
+      <div class="chat-head-wrap">
+        <header class="chat-hdr">
+          <button class="icon-btn" id="back-btn" aria-label="Back to inbox">
+            <i data-lucide="arrow-left"></i>
+          </button>
+          <div class="chat-hdr-info">
+            <h3 id="chat-header-name">Lead Name</h3>
+            <p id="chat-header-sub" class="chat-hdr-sub hidden">
+              <span id="chat-header-id" class="chat-hdr-id hidden"></span>
+              <span id="chat-header-campaign-badge" class="chat-hdr-campaign hidden"></span>
+            </p>
+          </div>
+
+          <label class="chat-hdr-ai">
+            <span class="chat-hdr-ai-label">AI</span>
+            <span class="toggle-switch">
+              <input type="checkbox" id="ai-toggle" aria-label="AI replies" checked>
+              <span class="toggle-slider"></span>
+            </span>
+            <span id="ai-status-label" class="visually-hidden ai-status active">ON</span>
+          </label>
+
+          <button class="icon-btn chat-hdr-call" id="call-header-btn" aria-label="Call lead" title="Call lead">
+            <i data-lucide="phone"></i>
+          </button>
+
+          <div class="menu-container">
+            <button class="icon-btn" id="menu-toggle-btn" aria-label="More actions" title="More Options">
+              <i data-lucide="more-vertical"></i>
+            </button>
+            <div id="chat-overflow-menu" class="overflow-menu hidden">
+              <button class="menu-item" id="copy-summary-btn">
+                <i data-lucide="copy"></i> Copy Summary
+              </button>
+              <button class="menu-item" id="turn-trace-btn">
+                <i data-lucide="activity"></i> Turn Trace
+              </button>
+              <button class="menu-item" id="copy-phone-btn">
+                <i data-lucide="copy"></i> Copy Phone No.
+              </button>
+              <button class="menu-item" id="msg-whatsapp-btn">
+                <i data-lucide="send"></i> Msg on WhatsApp
+              </button>
+              <button class="menu-item" id="update-remark-btn">
+                <i data-lucide="edit-3"></i> Update Remark
+              </button>
+              <button class="menu-item" id="call-lead-btn">
+                <i data-lucide="phone"></i> Call
+              </button>
+              <div class="menu-source" role="note">
+                <span>Source</span>
+                <span id="chat-source-label" class="menu-source-chip">—</span>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div class="lead-panel-anchor">
+          <section id="lead-panel" class="lead-panel" aria-label="Lead details" aria-hidden="true">
+            <div class="lead-panel-head">
+              <h2>Lead details</h2>
+              <button id="lead-panel-close" class="icon-btn" aria-label="Close lead details">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+              </button>
+            </div>
+
+            <section id="lead-brief" class="lead-brief" aria-label="Lead brief" aria-live="polite"></section>
+
+            <div class="lead-label-row">
+              <p class="lead-label">Lead status</p>
+              <span class="lead-sync"><span id="meta-sync-text"></span></span>
+            </div>
+            <div id="lead-status-options" class="lead-options" role="group" aria-label="Lead status">
+              <button type="button" class="lead-opt" data-status="in_progress">In progress</button>
+              <button type="button" class="lead-opt" data-status="qualified">Qualified</button>
+              <button type="button" class="lead-opt" data-status="junk">Junk</button>
+            </div>
+            <select id="lead-status-select" class="visually-hidden" tabindex="-1" aria-hidden="true">
+              <option value="">Set Status</option>
+              <option value="in_progress">In progress</option>
+              <option value="qualified">Qualified</option>
+              <option value="junk">Junk</option>
+            </select>
+
+            <label class="lead-label" for="sales-outcome-select">Call outcome</label>
+            <select id="sales-outcome-select" class="lead-select">
+              <option value="">Select after calling…</option>
+              <!-- Placeholder outcomes until the client gives its list -->
+              <option value="no_response">No response</option>
+              <option value="callback_requested">Callback requested</option>
+              <option value="not_interested">Not interested</option>
+            </select>
+            <span id="sales-outcome-feedback" class="lead-feedback"></span>
+
+            <label class="lead-label" for="lead-remark-input">Remark</label>
+            <div class="lead-remark-box">
+              <textarea id="lead-remark-input" rows="3" placeholder="Add notes about this lead..."></textarea>
+              <div class="lead-remark-foot">
+                <span id="lead-remark-state" class="lead-remark-state"></span>
+                <button type="button" id="lead-remark-save" class="lead-remark-save" disabled>Save remark</button>
+              </div>
+            </div>
+
+            <button type="button" id="lead-panel-whatsapp" class="lead-cta">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+              Contact on WhatsApp
+            </button>
+
+            <button type="button" id="lead-panel-handle" class="lead-panel-handle" aria-label="Close lead details"><span></span></button>
+          </section>
+        </div>
+
+        <button type="button" id="lead-strip" class="lead-strip" aria-expanded="false" aria-controls="lead-panel" aria-label="Open lead details">
+          <span id="lead-strip-chip" class="lead-chip" data-status="">
+            <span class="lead-chip-dot"></span><span id="lead-strip-chip-text">Set status</span>
+          </span>
+          <span id="chat-remark-text" class="lead-strip-remark">No remark added yet.</span>
+          <svg class="lead-strip-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+      </div>
+
+      <div class="messages-wrap">
+        <div id="messages-container" class="messages-area"></div>
+        <button type="button" id="jump-latest-btn" class="jump-latest-btn" aria-label="Jump to latest message">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="M19 12l-7 7-7-7"/></svg>
+          Latest
+        </button>
+      </div>
+
+      <section id="wa-window-banner" class="wa-window-banner hidden" role="alert" aria-label="WhatsApp window closed">
+        <div class="wa-window-banner-text">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <div>
+            <strong>Message not sent: 24-hour window closed</strong>
+            <p>WhatsApp blocks free-form replies 24 hours after the lead's last message. Reach the lead directly.</p>
+          </div>
+        </div>
+        <div class="wa-window-banner-actions">
+          <button type="button" id="wa-banner-msg-btn" class="wa-banner-primary">Message on WhatsApp</button>
+          <button type="button" id="wa-banner-call-btn" class="wa-banner-secondary">Call</button>
+        </div>
+      </section>
+
+      <div class="input-bar-container">
+        <div id="reply-preview" class="reply-preview">
+          <div class="reply-preview-content">
+            <span class="reply-label">Replying to:</span>
+            <p id="reply-preview-text"></p>
+          </div>
+          <button id="reply-cancel-btn" class="icon-btn"><i data-lucide="x"></i></button>
+        </div>
+
+        <div id="image-preview-bar" class="image-preview-bar hidden">
+          <img id="image-preview-img" src="" alt="preview">
+          <button id="image-remove-btn" class="image-remove-btn"><i data-lucide="x"></i></button>
+        </div>
+
+        <div class="input-bar">
+          <input type="file" id="image-input" accept="image/*" class="hidden">
+          <button id="attach-btn" class="icon-btn attach-btn" aria-label="Attach image" title="Attach Image">
+            <i data-lucide="image"></i>
+          </button>
+          <textarea id="msg-input" class="msg-input" rows="1" placeholder="Type a message..."></textarea>
+          <button id="send-btn" class="send-btn" aria-label="Send" title="Send">
+            <i data-lucide="send"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="notifications-help-modal" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="notifications-help-title">
+      <h3 id="notifications-help-title">Notifications Blocked</h3>
+      <p>Notifications are blocked for this app. Enable them in your browser or OS settings for this site.</p>
+      <p id="ios-install-hint" class="hidden">On iPhone/iPad, install this app to Home Screen for reliable push delivery.</p>
+      <div class="modal-actions">
+        <button id="notifications-help-close-btn" class="login-btn">Okay</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="turn-trace-modal" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal-card trace-modal-card" role="dialog" aria-modal="true" aria-labelledby="turn-trace-title">
+      <div class="trace-modal-header">
+        <h3 id="turn-trace-title">Turn Trace</h3>
+        <div class="trace-modal-actions">
+          <button id="turn-trace-export-btn" class="icon-btn" title="Export complete turn trace (contact data redacted)" aria-label="Export complete turn trace"><i data-lucide="download"></i></button>
+          <button id="turn-trace-refresh-btn" class="icon-btn" title="Refresh turn trace" aria-label="Refresh turn trace"><i data-lucide="refresh-cw"></i></button>
+          <button id="turn-trace-close-btn" class="icon-btn" title="Close" aria-label="Close turn trace"><i data-lucide="x"></i></button>
+        </div>
+      </div>
+      <div id="turn-trace-list" class="turn-trace-list"></div>
+    </div>
+  </div>
+
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+
+</html>

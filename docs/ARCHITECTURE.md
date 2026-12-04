@@ -6,7 +6,9 @@ Proposed design, written 2026-12-03. Nothing is built yet. It draws on lessons f
 
 The agent receives a lead from a Click-to-WhatsApp (CTWA) ad, asks a few questions, qualifies the lead, shares the right link and hands over to a salesperson. Results go to Meta through the Conversions API (CAPI).
 
-**Not in version 1:** pricing, availability, booking or payment tools; web chat; a second industry pack.
+**Channels (decided 2026-12-04):** two chat interfaces on the same pipeline: WhatsApp (Meta WABA) and a browser chat page like BKAI Vanika's `/chat/{hotel_id}`, here `/chat/{biz_id}`. A channel is only a way in and out; understanding, memory, decisions, checks, handover and the admin panel are shared.
+
+**Not in version 1:** pricing, availability, booking or payment tools; a second industry pack; Instagram or other channels.
 
 **Design test:** adding another industry needs no change to the core.
 
@@ -15,6 +17,8 @@ The agent receives a lead from a Click-to-WhatsApp (CTWA) ad, asks a few questio
 > **The AI understands and phrases. Code decides. Every reply is checked before it is sent.**
 
 ## 3. Flow
+
+Each channel turns its messages into one shape (business, channel, sender ID, name, text) and takes the reply back out. Differences stay in the channel: WhatsApp has the 24 hour window, templates and the ad click ID; web chat has none of these and uses a visitor token instead of a phone number.
 
 ```
 CTWA ad -> WhatsApp -> Gateway (verify, find tenant, de-duplicate, save ad click ID)
@@ -73,6 +77,7 @@ CTWA ad -> WhatsApp -> Gateway (verify, find tenant, de-duplicate, save ad click
 
 ## 7. Meta Conversions API
 
+- Only WhatsApp leads are sent. Web chat leads are never sent to Meta (decided 2026-12-04).
 - Save the CTWA click ID from the first message. Without it a result cannot be attributed to the ad.
 - Send lead status changes, including junk. The event name for each status is tenant config.
 - Verify early which event names Meta accepts for WhatsApp ad leads, especially for junk.
@@ -100,8 +105,8 @@ The salesperson gets an alert, sees the chat in the admin panel, pauses the bot,
 
 **Security from day one**
 
-- `tenant_id` on every row, Postgres row-level security, and tests that try to cross tenants.
-- Identify the tenant from the verified WhatsApp number, never from message text.
+- `biz_id` (business id) on every row, as `hotel_id` is in BKAI Vanika. No Postgres row-level security, as in Vanika. All reads and writes go through one `biz_id`-scoped data layer (`core/store.py`), composite foreign keys stop a row pointing at another business, and tests try to cross businesses.
+- Identify the business from the verified WhatsApp number, never from message text.
 - Verify webhook signatures, de-duplicate message IDs, process one message at a time per conversation, use versioned saves.
 - Secrets stay in the environment or a secret store.
 - Honour opt-out.
@@ -110,19 +115,21 @@ The salesperson gets an alert, sees the chat in the admin panel, pauses the bot,
 
 | Table | Holds |
 |---|---|
-| `tenants` | Tenant and versioned config |
-| `users`, `memberships` | Admin login and roles |
-| `contacts` | Leads' contact details |
+| `businesses`, `business_configs` | Business (tenant) and versioned config |
+| `users` | Username and hashed password. `super_admin` has no `biz_id` and reaches every business; `admin` and `sales` belong to one |
+| `contacts` | One row per sender and channel: `channel`, `external_id` (WhatsApp number or hash of the web visitor token), `phone`, `name` |
 | `conversations`, `messages` | Chat history |
 | `leads` | Source, answers, result, sales fields |
-| `followups` | Scheduled and sent |
-| `capi_events` | Event, status, retries |
+| `followups` | Scheduled and sent (Phase 4) |
+| `capi_events` | Event, status, retries (Phase 4) |
+| `webhook_audit` | Raw webhook payloads for debugging |
 | `turn_traces` | Understood data, decision, reply, check result, timings, prompt, config and code versions |
 
-Stack: Python 3.11+, FastAPI, Postgres (Supabase), Vite admin panel, one interface to the LLM provider.
+Stack: Python 3.11+, FastAPI, Vite admin panel, one interface to the LLM provider. Database: local SQLite for development, as BKAI Vanika does; Supabase (Postgres) later, with the same `biz_id` scoping.
 
 ```
-core/        gateway, tenancy, pipeline, followups, capi, handover, storage
+core/        gateway (WhatsApp), web_chat, channels, inbound, tenancy, pipeline, followups, capi, handover, storage
+web/         browser chat page
 packs/       edtech/
 admin/       copied and cleaned panel
 tests/       unit, tenant isolation, scenarios
@@ -142,7 +149,7 @@ docs/
 | Phase | Work | Done when |
 |---|---|---|
 | 0 | Client's questions, qualification rules, facts, links, forbidden claims | Client agrees |
-| 1 | Tenancy, config, storage, WhatsApp webhook, click ID capture, traces | Two test tenants cannot see each other's data |
+| 1 | Tenancy, config, storage, WhatsApp webhook, click ID capture, traces | Two test businesses cannot see each other's data (built, see STATUS) |
 | 2 | Pipeline and edtech pack | Scenarios pass and a person accepts sample replies |
 | 3 | Admin panel and handover | Sales can take over and return a chat |
 | 4 | CAPI and follow-ups | Test events appear in Meta; follow-ups stop correctly |

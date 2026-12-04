@@ -1,0 +1,54 @@
+import json
+import pytest
+from fastapi.testclient import TestClient
+
+from core import businesses, whatsapp
+from core.app import create_app
+from core.config import Settings
+from core.db import connect
+
+SECRETS = {"WA_SECRET_ALPHA": "secret-alpha", "WA_SECRET_BETA": "secret-beta"}
+
+
+def config_for(env_name: str) -> dict:
+    return {"languages": ["en"], "whatsapp": {"app_secret_env": env_name}}
+
+
+@pytest.fixture
+def settings(tmp_path, monkeypatch):
+    for k, v in SECRETS.items():
+        monkeypatch.setenv(k, v)
+    return Settings(db_path=str(tmp_path / "t.db"), verify_token="vt", allow_unsigned_webhooks=False)
+
+
+@pytest.fixture
+def conn(settings):
+    create_app(settings)
+    c = connect(settings.db_path)
+    businesses.create_business(c, "alpha", "Alpha Edu", "edtech", "PID_A", config_for("WA_SECRET_ALPHA"))
+    businesses.create_business(c, "beta", "Beta Edu", "edtech", "PID_B", config_for("WA_SECRET_BETA"))
+    yield c
+    c.close()
+
+
+@pytest.fixture
+def client(settings, conn):
+    return TestClient(create_app(settings))
+
+
+def payload(pid: str, phone: str, wa_id: str, text="Hi", referral: dict | None = None, name="Lead") -> dict:
+    msg = {"from": phone, "id": wa_id, "timestamp": "1700000000", "type": "text", "text": {"body": text}}
+    if referral:
+        msg["referral"] = referral
+    return {"entry": [{"changes": [{"value": {
+        "metadata": {"phone_number_id": pid},
+        "contacts": [{"wa_id": phone, "profile": {"name": name}}],
+        "messages": [msg]}}]}]}
+
+
+def post(client, data: dict, secret: str | None):
+    body = json.dumps(data).encode()
+    headers = {"Content-Type": "application/json"}
+    if secret is not None:
+        headers["X-Hub-Signature-256"] = whatsapp.sign(secret, body)
+    return client.post("/webhooks/whatsapp", content=body, headers=headers)

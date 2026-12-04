@@ -1,0 +1,91 @@
+"""WhatsApp webhook: verify, find the business, de-duplicate, save the message, capture the ad click ID, trace."""
+import json
+import os
+
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
+from fastapi.responses import PlainTextResponse
+
+from core import businesses, pipeline, whatsapp
+from core.config import Settings
+from core.db import connect, now
+from core.channels import WHATSAPP
+from core.inbound import Inbound, store_inbound
+
+router = APIRouter()
+
+
+def _to_inbound(m: whatsapp.InboundMessage) -> Inbound:
+    return Inbound(channel=WHATSAPP, external_id=m.phone, phone=m.phone, text=m.text, msg_type=m.msg_type,
+                   name=m.name, message_id=m.wa_message_id, ctwa_clid=m.ctwa_clid, ad_id=m.ad_id,
+                   source_type=m.source_type, raw=m.raw)
+
+
+def _audit(conn, biz_id, phone_number_id, result, reason, body: bytes) -> None:
+    with conn:
+        conn.execute(
+            "INSERT INTO webhook_audit (biz_id, phone_number_id, result, reason, payload_json, created_at) VALUES (?,?,?,?,?,?)",
+            (biz_id, phone_number_id, result, reason, body.decode("utf-8", "replace"), now()),
+        )
+
+
+@router.get("/webhooks/whatsapp")
+def verify(request: Request):
+    settings: Settings = request.app.state.settings
+    q = request.query_params
+    if (settings.verify_token and q.get("hub.mode") == "subscribe"
+            and q.get("hub.verify_token") == settings.verify_token):
+        return PlainTextResponse(q.get("hub.challenge", ""))
+    raise HTTPException(status_code=403, detail="Verification failed")
+
+
+@router.post("/webhooks/whatsapp")
+async def receive(request: Request, background: BackgroundTasks):
+    body = await request.body()
+    signature = request.headers.get("X-Hub-Signature-256", "")
+    settings: Settings = request.app.state.settings
+    jobs: list = []
+    response = _handle(settings, body, signature, jobs)
+    for biz_id, stored in jobs:   # answered after the webhook has replied, so Meta is never kept waiting
+        background.add_task(pipeline.run_job, request.app, biz_id, stored.conversation_id, stored.message_id, stored.trace_id)
+    return response
+
+
+def _handle(settings: Settings, body: bytes, signature: str, jobs: list | None = None) -> dict:
+    conn = connect(settings.db_path)
+    try:
+        try:
+            payload = json.loads(body)
+            if not isinstance(payload, dict):
+                raise ValueError
+        except ValueError:
+            _audit(conn, None, "", "invalid_json", "", body)
+            return {"status": "invalid_json"}
+
+        pids = whatsapp.phone_number_ids(payload)
+        pid = next(iter(pids)) if len(pids) == 1 else ""
+        biz = businesses.find_by_phone_number_id(conn, pid)
+        if biz is None:
+            _audit(conn, None, pid, "ignored_unknown_number", f"{len(pids)} number(s) in payload", body)
+            return {"status": "ignored_unknown_number"}
+        biz_id = biz["biz_id"]
+
+        config_version, config = businesses.get_config(conn, biz_id)
+        secret = os.getenv(config.whatsapp.app_secret_env, "")
+        if secret:
+            if not whatsapp.verify_signature(secret, body, signature):
+                _audit(conn, biz_id, pid, "invalid_signature", "", body)
+                raise HTTPException(status_code=403, detail="Invalid webhook signature")
+        elif settings.allow_unsigned_webhooks:
+            pass  # dev only
+        else:
+            _audit(conn, biz_id, pid, "missing_secret", config.whatsapp.app_secret_env, body)
+            raise HTTPException(status_code=503, detail="Webhook secret not configured")
+
+        messages = whatsapp.inbound_messages(payload)
+        results = [store_inbound(conn, biz_id, config_version, _to_inbound(m)) for m in messages]
+        if jobs is not None:
+            jobs.extend((biz_id, r) for r in results if r == "stored")
+        _audit(conn, biz_id, pid, "ok" if messages else "no_messages", f"{len(messages)} message(s)", body)
+        return {"status": "ok", "results": results}
+    finally:
+        conn.close()

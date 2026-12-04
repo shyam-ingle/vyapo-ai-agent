@@ -1,8 +1,30 @@
 # Status
 
-Last updated: 2026-12-03
+Last updated: 2026-12-04
 
-**Stage:** design documented. No code yet.
+**Stage:** Phase 1, the admin back end and the Phase 2 pipeline with the nursing and physiotherapy slice built (not yet committed, not yet tested with a real model). 109 tests pass.
+
+## Admin back end: built
+
+- `core/auth.py`: scrypt password hashes, signed cookie session (`SESSION_SECRET`), login rate limit (5 failures in 5 minutes), a password change logs everyone out.
+- `core/admin_api.py`: all endpoints the panel calls (login, me, businesses, chats, chat, pause, lead-status, lead-remark, sales-outcome, send, lead-brief, turn-traces). Spec in [ADMIN_PANEL_DESIGN.md](ADMIN_PANEL_DESIGN.md).
+- `core/sender.py`: WhatsApp text sender. Never called in tests or checks; a fake is used.
+- `core/app.py` serves the built panel at `/admin/`. Run: `cd admin && npm install && npx vite build`, then `uvicorn core.main:app`.
+- Users: `python -m core.cli add-user --username X --biz-id mindbiz` (asks for a password) or `--super`.
+- Checked end to end in a browser with the real back end: login, inbox, chat, pause bot, send, set status, lead sheet. That run found a real bug (SQLite connection used across threads), now fixed with a test.
+- Rules enforced by the server: a business user reaches only their own business, and another business's chat reads as not found; send needs the bot paused; send refused after 24 hours since the lead's last message.
+- Not built: image upload and sending images, notifications (`/admin/notifications/*`, the panel shows a 404 for status), AI-written lead brief (Phase 2), full trace detail (Phase 2).
+- To verify with Meta before the pilot: error code 131047 means the 24 hour window is closed.
+
+## Phase 1: built
+
+- `core/`: SQLite migrations, versioned and validated business config, `biz_id`-scoped data layer, WhatsApp webhook (verify, signature, tenant by phone number ID, de-duplication, per-conversation lock, CTWA click ID and ad ID capture, turn traces, webhook audit).
+- `packs/edtech/`: empty placeholder. Packs load by ID.
+- `tests/`: gateway tests with simulated signed payloads, and isolation tests with two businesses.
+- Run: `pip install -e .[dev]`, `python -m core.cli init-db`, `pytest`. See `.env.example`.
+- Not done on purpose: login endpoints and admin API (Phase 3), pipeline (Phase 2), `followups` and `capi_events` (Phase 4), Supabase and live Meta tests.
+- Known limit: the per-conversation lock works in one process only; use a Postgres advisory lock when we move to several.
+- Unconfirmed: the CTWA `referral` field names (`ctwa_clid`, `source_id`, `source_type`) are taken from BKAI Vanika's code, to be checked against Meta's current docs.
 
 ## Decided
 
@@ -10,14 +32,22 @@ Last updated: 2026-12-03
 |---|---|
 | Platform | Multi-tenant and multi-industry, kept simple at the start |
 | First client | Edtech |
-| Lead source | Click-to-WhatsApp ads |
+| Lead source | Click-to-WhatsApp ads, and the web chat page |
+| Channels | Two: WhatsApp (Meta WABA) and a browser chat page like Vanika's, at `/chat/{biz_id}`. Same pipeline and admin panel. Built, see below |
+| CAPI | WhatsApp leads only. Web leads are never sent |
 | Tools | No pricing, availability or booking tools |
 | Unqualified leads | Marked junk |
 | Meta | Lead data goes back through CAPI |
-| Follow-ups | Yes, inside the free window; schedule to be decided |
+| Follow-ups | Free messaging window only, no templates. Mindbiz: 2 hours and 22 hours after no reply, no proactive messages 21:00 to 09:00 IST. Not being built now (Phase 4) |
 | Handover | A salesperson takes over in the admin panel |
 | Admin panel | Reuse the BKAI Vanika panel |
 | Repository | Build in `vyapo-ai-agent` |
+| Product name | Vyapo |
+| Tenant key | `biz_id` (business id) on every row: chats, sessions, leads, traces, config. Same pattern as `hotel_id` in BKAI Vanika |
+| Database for now | Local SQLite or Postgres for development, as BKAI Vanika does with its local DB. Supabase later, when the user supplies a new project's keys |
+| Supabase and Meta tests | Not before Supabase is integrated. Phase 1 uses simulated, signed webhook payloads only |
+| Login | Username and password. One shared login per business for the whole sales team; no roles inside a business. One super admin can access all businesses |
+| Phase 1 scope | `followups` and `capi_events` tables wait until Phase 4 |
 
 ## Proposed, awaiting confirmation
 
@@ -27,15 +57,64 @@ Last updated: 2026-12-03
 - The bot stays silent after takeover until sales unpauses it.
 - Stack and build plan in [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## Mindbiz config (2026-12-04)
+
+Built from the client's config document into `config/businesses/mindbiz.json`, checked by the edtech pack's schema. Details, rules followed and the points where it differed from our design: [MINDBIZ_CONFIG.md](MINDBIZ_CONFIG.md). Decided: Mindbiz's 8 lead categories are ignored; we keep in progress, qualified and junk. Follow-ups are free window only and not being built now. Channels: WhatsApp and web chat. 89 tests pass.
+
+## Businesses
+
+| biz_id | Status |
+|---|---|
+| `mindbiz` | Config built from the client's document (see above). Still placeholder: phone number ID `PENDING_mindbiz` (needs the real Meta ID) and the WhatsApp secrets, which go in `.env` as `WA_APP_SECRET_MINDBIZ` and `WA_TOKEN_MINDBIZ`. Local SQLite only |
+
+## Admin panel
+
+Front end copied from BKAI Vanika into `admin/` and stripped of hotel logic (campaigns, controls, booking). Same look as Vanika. Back end not built. See [ADMIN_PANEL_DESIGN.md](ADMIN_PANEL_DESIGN.md).
+
+## Resolved on 2026-12-04
+
+- No Postgres row-level security, following BKAI Vanika. Scoping is by `biz_id` in a single data layer. ARCHITECTURE.md updated.
+- Users table with hashed passwords and roles; `super_admin` has no `biz_id`. No env fallback password.
+
+## Channels and web chat: built (2026-12-04)
+
+Two channels share one pipeline and one admin panel: WhatsApp (Meta WABA) and a browser chat like BKAI Vanika's, at `/chat/{biz_id}`. It can be opened or embedded anywhere (a plain link or an iframe).
+
+- **Data:** migration `002_channels.sql`. A contact is one sender on one channel: `channel` (`whatsapp` or `web`) plus `external_id` (the WhatsApp number, or a hash of the visitor's browser token). Existing data is kept. Admin session IDs are `<biz_id>:wa_<number>` and `<biz_id>:web_<id>`.
+- **Code:** `core/channels.py` (IDs, tokens), `core/inbound.py` (one save path for every channel), `core/web_chat.py` (public endpoints), `web/` (the page, same look as Vanika's, rewritten script).
+- **Web endpoints:** `GET /chat/{biz_id}` (page), `GET /chat/{biz_id}/config` (display values only), `POST /chat/{biz_id}/messages`, `GET /chat/{biz_id}/messages?after=` (the visitor's own chat, token in the `X-Visitor-Token` header).
+- **Fixed from Vanika:** random 192-bit visitor token with only its hash stored (Vanika: 8 hex digits); the server keeps history (Vanika trusts the browser's list); no endpoint reads a chat by guessable ID; limits of 15 messages a minute per visitor and 20 new chats an hour per address; messages limited to 2,000 characters.
+- **Admin:** web chats appear in the same inbox with source `web`. Replies from sales are saved and the visitor's page picks them up within 4 seconds. Web has no 24 hour window and no outside sender; the bot must still be paused first.
+- **Web display settings** live in the business config under `web` (agent name, welcome message, status text, avatar, phone, quick options). `mindbiz` has sample values only.
+- **CAPI (decided):** only WhatsApp leads go to Meta. Web leads never do. Not built yet (Phase 4); the rule is recorded in ARCHITECTURE.md.
+- **Not built:** AI replies on either channel (Phase 2), asking a web visitor for a phone number (edtech pack, Phase 2), image messages on web.
+
+## Phase 2 slice: nursing and physiotherapy (2026-12-04, built, untested with a real model)
+- **Programmes:** nurse_b2, nurse_training, physiotherapist. Any other programme is handed to a person (bot paused, human number shared) until its slice is built.
+- **Pipeline:** `core/pipeline.py` (plumbing) calls the pack's `run_turn`. Understand and Compose are model calls (2 per turn); Remember, Decide and Check are code. It runs after the webhook or web message has been saved, as a background task.
+- **Off by default.** The agent answers only when `VYAPO_LLM_MODEL` is set. Provider code is `core/llm.py` (OpenAI chat completions, key from the proxy or `OPENAI_API_KEY`). The user has not chosen a provider or model; OpenAI is only what is reachable here. **No real model call has been made.** Tests use a fake model.
+- **Decide (code):** programme from the lead's words (a nurse's B2 certificate picks nurse_b2 or nurse_training); one question at a time in a fixed order; result is qualified when the must-haves are met, in progress otherwise, junk only for clear spam/abuse/vendor/test/wrong number (judged again each message); handover (bot paused) when qualified + start within 6 months + agrees to a call, or when the lead asks for a person, complains, asks about refund/payment/visa refusal, is an existing student, is under 18 and writes again, or asks for another programme.
+- **Check (code):** a reply with a promise, a free/sponsored claim, a request for private details, a number or link not in the approved information, more than one question, no "AI assistant" in the first reply, or a missing/unneeded human number is replaced by a fixed safe reply. The rejected text is kept in the turn trace.
+- **Salary:** not stated; the config marks it unconfirmed, so the agent says a counsellor will confirm.
+- **Human number** (+91 98870 20529) is shared when the question is not clear, the lead asks for a person, a requirement is not met, the agent cannot answer, or the model is down. Office hours are not mentioned.
+- **Panel:** Actionables shows qualified leads (Hot) and leads waiting for a person (Warm). The turn trace now shows what was understood, decided, written and checked. Keys starting with `_` in the lead's answers are internal and hidden from the brief.
+- **Known gaps:** replies are in the lead's language only when the model writes them (the fixed safe reply is English); material links for nursing and physiotherapy are null in the config, so the agent says the team will send it and records `material_sent: pending`; no alert is sent on handover (channel not chosen); follow-ups are not built; images, voice and documents from leads are saved but not understood; an opted-out lead gets no further replies; a salesperson changing the result while the bot is still on can be overwritten by the next turn (pause the bot first).
+
+## Test hosting (2026-12-04, decided: Render, SQLite on the temporary disk)
+- `render.yaml`, `requirements.txt`. One instance only. Data is lost on every deploy or restart; production will use Supabase after testing.
+- `core/seed.py` rebuilds the business and the admin login on an empty database. The config is read from the repo (`config/businesses/<biz_id>.json`); the admin username and password and the WhatsApp phone number ID come from `VYAPO_SEED_*` environment variables. The phone number ID is optional: testing is web chat only for now, so the business gets the placeholder `pending-mindbiz` until the real number is set (`python -m core.cli set-phone-number-id`, or the env var plus a fresh start). It does nothing once they exist.
+- Not yet deployed. `VYAPO_DB_PATH` must be a file (`/tmp/vyapo.db`), never `:memory:`.
+
 ## Open
 
 - [ ] Client inputs ([checklist](EDTECH_CLIENT.md))
-- [ ] Product name
-- [ ] Model provider and models
-- [ ] Data location
+- [ ] Model provider and models (code is ready; set VYAPO_LLM_MODEL to switch the agent on; ask first, see the call count below)
+- [ ] Handover alert channel (push, email or WhatsApp)
+- [ ] Test the nursing and physiotherapy flows on real chats and correct them
+- [ ] Data location (Supabase project and keys to come)
 - [ ] Verify with Meta: accepted CAPI event names, especially for junk
 - [ ] Verify with Meta: current free window rules for free-form and template messages
 
 ## Next step
 
-Plan phase 1: tenancy, config, storage, WhatsApp webhook, click ID capture and traces. It does not depend on the client inputs. Agree the plan before writing code.
+Review the nursing and physiotherapy flows (`packs/edtech/`), choose the model, then run a few test chats. Each lead message costs 2 model calls. Commit when you say so.

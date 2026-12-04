@@ -1,0 +1,23 @@
+# Test host: SQLite on Render's temporary disk. Data is lost on every deploy or restart; the seed rebuilds the business and login.
+services:
+  - type: web
+    name: vyapo
+    runtime: python
+    plan: starter            # the free plan sleeps, which delays Meta webhooks
+    numInstances: 1          # locks and rate limits live in memory: never run more than one
+    buildCommand: pip install -r requirements.txt && cd admin && npm ci && npm run build
+    startCommand: uvicorn core.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - {key: VYAPO_DB_PATH, value: /tmp/vyapo.db}
+      - {key: VYAPO_SEED_BIZ_ID, value: mindbiz}
+      - {key: VYAPO_SEED_PACK, value: edtech}
+      - {key: VYAPO_SEED_PHONE_NUMBER_ID, sync: false}
+      - {key: VYAPO_SEED_ADMIN_USERNAME, sync: false}
+      - {key: VYAPO_SEED_ADMIN_PASSWORD, sync: false}
+      - {key: SESSION_SECRET, generateValue: true}
+      - {key: WHATSAPP_VERIFY_TOKEN, sync: false}
+      - {key: WA_APP_SECRET_MINDBIZ, sync: false}
+      - {key: WA_TOKEN_MINDBIZ, sync: false}
+      - {key: VYAPO_LLM_MODEL, sync: false}     # leave empty to keep the agent off
+      - {key: OPENAI_API_KEY, sync: false}

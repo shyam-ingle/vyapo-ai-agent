@@ -9,3 +9,9 @@ __pycache__/
 
 # Superseded first draft, kept locally only
 NEW_PLATFORM_ARCHITECTURE_v1.md
+
+# Local database
+*.db
+*.db-wal
+*.db-shm
+.pytest_cache/

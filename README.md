@@ -2,7 +2,7 @@
 
 WhatsApp lead agents for many businesses in different industries. A lead arrives from a Click-to-WhatsApp ad, the agent qualifies it, shares the right link and hands over to sales. Lead results go back to Meta through the Conversions API.
 
-**Status:** design stage. No code yet.
+**Status:** Phase 1 and the admin back end built (tenancy, storage, WhatsApp webhook, admin panel API). See STATUS.
 
 | Document | Contents |
 |---|---|

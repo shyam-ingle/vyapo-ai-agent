@@ -1,0 +1,127 @@
+"""Business registry and versioned business config.
+
+These functions work across businesses (they look a business up by phone number),
+so they are the only place besides the super admin that is not scoped by biz_id.
+"""
+import json
+import re
+import sqlite3
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from core.db import now
+from core.packs import load_pack
+
+BIZ_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,31}$")
+
+
+class WhatsAppConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # Names of environment variables. The secrets themselves never go in the database.
+    app_secret_env: str
+    access_token_env: str | None = None
+
+
+class MetaConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    waba_id: str | None = None
+    capi_dataset_id: str | None = None
+
+
+class WebConfig(BaseModel):
+    """What the public chat page shows. Display values only, nothing secret."""
+    model_config = ConfigDict(extra="forbid")
+    agent_name: str = "Assistant"
+    welcome_message: str = "Hi there! How can we help you?"
+    status_text: str = "online"
+    avatar_image_url: str = ""
+    contact_phone: str = ""
+    suggestion_chips: list[str] = Field(default_factory=list, max_length=8)
+
+    @field_validator("avatar_image_url")
+    @classmethod
+    def _safe_url(cls, v: str) -> str:
+        if v and not (v.startswith("https://") or v.startswith("http://") or v.startswith("/")):
+            raise ValueError("avatar_image_url must be an http(s) URL or a path starting with /")
+        return v
+
+
+class BusinessConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    languages: list[str] = Field(min_length=1)
+    whatsapp: WhatsAppConfig
+    meta: MetaConfig = MetaConfig()
+    web: WebConfig = WebConfig()
+    # Values the pack reads (facts, links, tone, rules). The core does not interpret them.
+    pack: dict[str, Any] = {}
+
+
+def _validated(pack_id: str, config: dict) -> BusinessConfig:
+    """Validate the core config, then let the business's pack check its own `pack` values.
+    The core never knows what a pack's values mean; it only calls the pack's hook if there is one."""
+    cfg = BusinessConfig.model_validate(config)
+    check = getattr(load_pack(pack_id), "validate_config", None)
+    if check is not None and cfg.pack:
+        cfg.pack = check(cfg.pack)
+    return cfg
+
+
+def create_business(conn: sqlite3.Connection, biz_id: str, name: str, pack_id: str,
+                    phone_number_id: str, config: dict) -> None:
+    if not BIZ_ID_RE.match(biz_id):
+        raise ValueError("biz_id must be 2-32 chars of a-z, 0-9, '_' or '-'")
+    cfg = _validated(pack_id, config)
+    with conn:
+        conn.execute(
+            "INSERT INTO businesses (biz_id, name, pack_id, phone_number_id, created_at) VALUES (?,?,?,?,?)",
+            (biz_id, name, pack_id, phone_number_id, now()),
+        )
+        conn.execute(
+            "INSERT INTO business_configs (biz_id, version, config_json, created_at) VALUES (?,?,?,?)",
+            (biz_id, 1, cfg.model_dump_json(), now()),
+        )
+
+
+def set_config(conn: sqlite3.Connection, biz_id: str, config: dict) -> int:
+    """Save a new config version and return its number. Old versions are kept."""
+    biz = conn.execute("SELECT pack_id FROM businesses WHERE biz_id = ?", (biz_id,)).fetchone()
+    if biz is None:
+        raise ValueError(f"Unknown business: {biz_id}")
+    cfg = _validated(biz["pack_id"], config)
+    with conn:
+        row = conn.execute("SELECT MAX(version) AS v FROM business_configs WHERE biz_id = ?", (biz_id,)).fetchone()
+        if row["v"] is None:
+            raise ValueError(f"Unknown business: {biz_id}")
+        version = row["v"] + 1
+        conn.execute(
+            "INSERT INTO business_configs (biz_id, version, config_json, created_at) VALUES (?,?,?,?)",
+            (biz_id, version, cfg.model_dump_json(), now()),
+        )
+    return version
+
+
+def get_config(conn: sqlite3.Connection, biz_id: str) -> tuple[int, BusinessConfig]:
+    row = conn.execute(
+        "SELECT version, config_json FROM business_configs WHERE biz_id = ? ORDER BY version DESC LIMIT 1",
+        (biz_id,),
+    ).fetchone()
+    if row is None:
+        raise ValueError(f"Unknown business: {biz_id}")
+    return row["version"], BusinessConfig.model_validate(json.loads(row["config_json"]))
+
+
+def find_by_phone_number_id(conn: sqlite3.Connection, phone_number_id: str) -> sqlite3.Row | None:
+    """Tenant lookup from the WhatsApp number that received the message. Active businesses only."""
+    if not phone_number_id:
+        return None
+    return conn.execute(
+        "SELECT * FROM businesses WHERE phone_number_id = ? AND status = 'active'", (phone_number_id,)
+    ).fetchone()
+
+
+def set_phone_number_id(conn: sqlite3.Connection, biz_id: str, phone_number_id: str) -> None:
+    with conn:
+        cur = conn.execute("UPDATE businesses SET phone_number_id = ? WHERE biz_id = ?", (phone_number_id, biz_id))
+        if cur.rowcount == 0:
+            raise ValueError(f"Unknown business: {biz_id}")

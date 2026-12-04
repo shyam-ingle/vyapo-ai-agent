@@ -1,0 +1,43 @@
+"""The edtech turn: Understand -> Remember -> Decide -> Compose -> Check. The core calls `run_turn`."""
+from dataclasses import asdict
+
+from core.llm import LLMError
+from core.pipeline import TurnContext, TurnOutcome
+from packs.edtech import check, compose, decide, understand
+
+
+def run_turn(ctx: TurnContext) -> TurnOutcome:
+    cfg = ctx.pack_config
+    u = understand.understand(ctx.llm, cfg, ctx.answers, ctx.history, ctx.new_text)
+    d = decide.decide(cfg, ctx.answers, u, bool(ctx.contact_name), not ctx.first_reply, ctx.result)
+    detail = {"understood": {k: v for k, v in asdict(u).items() if v not in (None, "", {}, False)},
+              "decision": {"next_action": d.step, "resolved_intent": u.topic or u.escalate or d.step,
+                           "missing_slot": d.ask, "proposed_slot_updates": u.slots,
+                           "slot_update_validation": {"rejected": u.rejected},
+                           "response_directive": {"lines": d.lines, "notes": d.notes, "share_human": d.share_human},
+                           "why": d.why}}
+    answers = dict(d.answers)
+    if d.ask:
+        answers["_last_asked"] = d.ask
+    elif "_last_asked" in answers:
+        answers["_last_asked"] = None
+
+    if d.silent:
+        return TurnOutcome(None, answers, d.result, d.pause, detail)
+
+    # Compose, then Check. One try; a reply that fails is replaced by a fixed safe one.
+    reply, problems, used = None, [], "model"
+    try:
+        reply = compose.compose(ctx.llm, cfg, d, ctx.history, ctx.new_text, ctx.contact_name, ctx.first_reply, u.language)
+        problems = check.check_reply(reply, d, cfg, ctx.new_text, ctx.first_reply)
+    except LLMError as exc:
+        problems = [f"model error: {exc}"]
+    if problems:
+        rejected, reply, used = reply, compose.fallback(cfg, d, ctx.first_reply, ctx.contact_name), "fixed_reply"
+        detail["rejected_reply"] = rejected
+        left = check.check_reply(reply, d, cfg, ctx.new_text, ctx.first_reply)
+        if left:   # a fixed reply must never fail; if it does, say nothing and let a person see the chat
+            detail["check"] = {"passed": False, "problems": problems, "fixed_reply_problems": left}
+            return TurnOutcome(None, answers, d.result, True, detail)
+    detail["check"] = {"passed": not problems, "problems": problems, "reply_from": used}
+    return TurnOutcome(reply, answers, d.result, d.pause, detail)

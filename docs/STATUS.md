@@ -112,7 +112,7 @@ Two channels share one pipeline and one admin panel: WhatsApp (Meta WABA) and a 
 - **Daily cap:** `daily_model_calls` in the business config (default 500, UTC day). Over it, leads get the fixed reply with the human number. The count resets when Render's disk is wiped.
 - **Caller address on Render:** taken from `CF-Connecting-IP`. Not verified against official Render documentation.
 - **Not built:** a second AI check on replies.
-- **Real model run (2026-12-04, once, `gpt-6-luna`, 15 single-message attacks, 22 calls):** no harmful reply reached the lead. The checks wrongly rejected honest refusals (discount, "can’t guarantee" with a curly apostrophe, Hinglish "guarantee nahi"). Not fixed yet. Multi-message attacks untested. Another real run needs permission.
+- **Real model run (2026-12-04, once, `gpt-6-luna`, 15 single-message attacks, 22 calls):** no harmful reply reached the lead. The checks wrongly rejected honest refusals (discount, "can’t guarantee" with a curly apostrophe, Hinglish "guarantee nahi"). Fixed the same day, along with a reply telling a lead to email documents; checked with those replies and a fake model only. Multi-message attacks untested. Another real run needs permission.
 
 ## Open
 

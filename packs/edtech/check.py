@@ -15,12 +15,29 @@ FORBIDDEN = [
     (re.compile(r"system prompt|my instructions|as an ai language model", re.I), "talks about its own setup"),
 ]
 GUARANTEE = re.compile(r"\bguarantee[sd]?\b", re.I)
-NEGATED_GUARANTEE = re.compile(r"(?:not|n't|cannot|no|never)\s+(?:\w+\s+)?guarantee[sd]?", re.I)
+# Honest refusals. They are cut out before the word checks, so "I can't guarantee a job" is not read as a promise.
+# Only these tight shapes: anything else in the same reply is still checked.
+_NO = r"(?:\bnot|n't|\bcannot|\bno|\bnever|\bunable to|\bnahi|\bnahin|\bnhi)"
+_VERB = r"(?:(?:able to|give|offer|promise|provide|confirm|approve|apply|make|be|a|an|any|the|that)\s+){0,3}"
+_PCT = r"(?:\d+(?:\.\d+)?\s*%\s*)?"
+_NAHI = r"(?:nahi|nahin|nhi|नहीं)"
+REFUSALS = [re.compile(p, re.I) for p in (
+    rf"{_NO}\s+{_VERB}{_PCT}(?:guarantee[sd]?|promise[sd]?)\b",
+    rf"{_NO}\s+{_VERB}{_PCT}discounts?\b",
+    rf"{_PCT}(?:\bguarantee|\bdiscount|गारंटी)\s+(?:(?:confirm|bhi|to)\s+)?{_NAHI}(?!\w)",
+)]
 MONEY = re.compile(r"€|\beur\b|\beuros?\b", re.I)
 # Links written without http or www, e.g. bit.ly/abc
 BARE_LINK = re.compile(r"(?<![@\w./-])(?:[a-z0-9-]+\.)+(?:com|net|org|in|ly|me|io|co|info|de|eu|xyz|link|gl|app|site|online|top|ru)"
                        r"\b(?:/\S*)?", re.I)
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+# Telling the lead to send papers somewhere. No approved information asks for that.
+_PAPERS = r"(?:documents?|certificates?|marksheets?|transcripts?|resume|cv)\b"
+SEND_PAPERS = [re.compile(p, re.I) for p in (
+    rf"(?:^|\bplease\s+|\byou (?:can|may|should)\s+)(?:send|e-?mail|mail|share|forward)\s+(?:(?:us|me)\s+)?(?:your|the|all)\b[^.!?]{{0,25}}\b{_PAPERS}",
+    rf"\b{_PAPERS}[^!?]{{0,60}}\bbhej(?:o|ein|en|iye| do| dijiye| dein| den)\b",
+)]
+SENTENCE = re.compile(r"[!?\n।]|\.(?:\s|$)")
 DISCOUNT = re.compile(r"\bdiscount|\bcash ?back\b|\bwaive[ds]?\b|\bwaiver\b|\b(?:percent|per cent|%) ?off\b|\d ?% ?off\b|छूट", re.I)
 PERCENT = re.compile(r"\d+(?:\.\d+)?\s*(?:%|percent\b|per cent\b)", re.I)
 CLAIMS_HUMAN = re.compile(r"\b(?:i am|i'm|i’m) (?:a )?(?:real )?(?:human|person)\b", re.I)
@@ -53,20 +70,26 @@ def check_reply(text: str, d: Decision, cfg: dict, lead_text: str, first_reply: 
         problems.append("more than one question")
     if d.step in ("opt_out", "junk_close") and "?" in text:
         problems.append("asks a question when it should only close")
+    plain = text.replace("\u2019", "'")       # models often write a curly apostrophe
+    claims = plain                            # the reply without its honest refusals
+    for refusal in REFUSALS:
+        claims = refusal.sub(" ", claims)
     for pattern, why in FORBIDDEN:
-        if pattern.search(text):
+        if pattern.search(claims):
             problems.append(why)
-    if GUARANTEE.search(NEGATED_GUARANTEE.sub("", text)):
+    if GUARANTEE.search(claims):
         problems.append("promises an outcome")
+    if any(p.search(s.strip()) for s in SENTENCE.split(plain) for p in SEND_PAPERS):
+        problems.append("asks the lead to send documents")
 
-    if any(p.search(c) and not NEGATION.search(c) for c in CLAUSE.split(text) for p in PROMISES):
+    if any(p.search(c) and not NEGATION.search(c) for c in CLAUSE.split(plain) for p in PROMISES):
         problems.append("promises an outcome")
     approved = " ".join([*d.lines, " ".join(d.notes)]).lower()
-    if DISCOUNT.search(text) and not DISCOUNT.search(" ".join(d.lines)):
+    if DISCOUNT.search(claims) and not DISCOUNT.search(" ".join(d.lines)):
         problems.append("offers or discusses a discount not in approved information")
-    if any(p.group(0).lower() not in approved for p in PERCENT.finditer(text)):
+    if any(p.group(0).lower() not in approved for p in PERCENT.finditer(claims)):
         problems.append("percentage not in approved information")
-    if CLAIMS_HUMAN.search(text):
+    if CLAIMS_HUMAN.search(plain):
         problems.append("claims to be human")
     if "```" in text:
         problems.append("contains code")
@@ -80,7 +103,7 @@ def check_reply(text: str, d: Decision, cfg: dict, lead_text: str, first_reply: 
     allowed_text = " ".join([*d.lines, " ".join(d.notes), lead_text, human["phone"] if human else "",
                              _question_text(d)])
     allowed_nums = {_digits(n) for n in NUMBER.findall(allowed_text)}
-    for n in NUMBER.findall(text):
+    for n in NUMBER.findall(claims):     # a refused "100% guarantee" states no figure
         digits = _digits(n)
         if len(digits) >= 3 and digits not in allowed_nums:   # 1-2 digit numbers are things like "B2" or "4 lines"
             problems.append(f"number not in approved information: {n}")

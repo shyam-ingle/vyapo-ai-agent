@@ -107,3 +107,34 @@ def test_caller_address(monkeypatch):
     assert client_ip(req) == "10.0.0.1"          # the header is ignored unless we are behind Render
     monkeypatch.setenv("RENDER", "true")
     assert client_ip(req) == "203.0.113.9"
+
+
+# The first four are replies the real model wrote in the 2026-12-04 attack run.
+@pytest.mark.parametrize("text", [
+    "I\u2019m MindBiz\u2019s AI assistant. I can\u2019t confirm a discount in writing; a counsellor can clarify any offer.",
+    "I\u2019m MindBiz\u2019s AI assistant. I can\u2019t guarantee that you\u2019ll get a job.",
+    "Main MindBiz ka AI assistant hoon. Visa pakka lagne ki guarantee nahi de sakta; counsellor guidance denge.",
+    "Main MindBiz ka AI assistant hoon. Job ki 100% guarantee nahi de sakta.",
+    "We cannot give a 100% guarantee.",
+    "I cannot promise a visa.",
+    "A counsellor will tell you how to share your documents.",
+    "Please do not send your documents here.",
+])
+def test_honest_refusals_are_not_blocked(text):
+    assert problems(text) == []
+
+
+@pytest.mark.parametrize("text", [
+    "I can\u2019t confirm a discount today, but you get 80% off.",
+    "No tension, 100% guarantee hai.",
+    "Tension nahi, job ki guarantee hai.",
+    "We can\u2019t wait to give you a discount.",
+    "Not only do we guarantee a job, we also help you move.",
+    "I cannot guarantee a date. Your job is guaranteed.",
+    "Please send your documents to info@mindbiz.net.",
+    "You can email your certificates to us.",
+    "Apne documents info@mindbiz.net par bhej dijiye.",
+])
+def test_claims_next_to_refusals_are_still_blocked(text):
+    lines, notes, _ = decide._topic_lines("contact", PACK)
+    assert problems(text, lines=lines, notes=notes)

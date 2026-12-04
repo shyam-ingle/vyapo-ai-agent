@@ -54,7 +54,9 @@ def _topic_lines(topic: str | None, cfg: dict) -> tuple[list, list, bool]:
     if topic == "contact":
         b = cfg["business"]
         return [f"Office address: {b['office']}.", f"Email: {b['email']}"], \
-               ["Give the address or email the lead asked for, exactly as written."], False
+               ["Give the address or email the lead asked for, exactly as written.",
+                "These are general contact details. Never tell the lead to send documents or payments to them; "
+                "if they ask where to send documents, say a counsellor will tell them."], False
     if topic == "eligibility":
         return ["Our counsellor will confirm eligibility and recognition for your case."], \
                ["Do not say whether they are eligible."], False

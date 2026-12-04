@@ -14,6 +14,14 @@ def config_for(env_name: str) -> dict:
     return {"languages": ["en"], "whatsapp": {"app_secret_env": env_name}}
 
 
+@pytest.fixture(autouse=True)
+def no_paid_model_calls(monkeypatch):
+    """Tests must never reach a real model. Any attempt fails the test."""
+    def refuse(*args, **kwargs):
+        raise AssertionError("a test tried to call the real model")
+    monkeypatch.setattr("core.llm.OpenAIChat._chat", refuse)
+
+
 @pytest.fixture
 def settings(tmp_path, monkeypatch):
     for k, v in SECRETS.items():

@@ -25,6 +25,17 @@ class BizStore:
         self.conn = conn
         self.biz_id = biz_id
 
+    # model usage
+    def take_model_call(self, cap: int) -> bool:
+        """Count one paid model call for today (UTC). False when the cap is already reached."""
+        day = now()[:10]
+        with self.conn:
+            self.conn.execute("INSERT INTO model_usage (biz_id, day, calls) VALUES (?,?,0) ON CONFLICT (biz_id, day) DO NOTHING",
+                              (self.biz_id, day))
+            cur = self.conn.execute("UPDATE model_usage SET calls = calls + 1 WHERE biz_id = ? AND day = ? AND calls < ?",
+                                    (self.biz_id, day, cap))
+        return cur.rowcount == 1
+
     # contacts
     def upsert_contact(self, channel: str, external_id: str, name: str = "", phone: str = "") -> sqlite3.Row:
         """A contact is one sender on one channel. A later name or phone only fills in, it never blanks."""

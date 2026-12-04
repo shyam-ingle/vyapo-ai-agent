@@ -53,6 +53,8 @@ class BusinessConfig(BaseModel):
     whatsapp: WhatsAppConfig
     meta: MetaConfig = MetaConfig()
     web: WebConfig = WebConfig()
+    # Ceiling on paid model calls per UTC day, to limit what abuse of the open chat can cost. 2 calls per message.
+    daily_model_calls: int = Field(default=500, ge=0)
     # Values the pack reads (facts, links, tone, rules). The core does not interpret them.
     pack: dict[str, Any] = {}
 

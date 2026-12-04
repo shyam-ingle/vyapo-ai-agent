@@ -15,7 +15,7 @@ Multi-tenant, multi-industry WhatsApp lead agent platform. First client: edtech 
 - Keep it multi-tenant and multi-industry: no industry knowledge in the core, no tenant knowledge in a pack.
 - If code and the documents disagree, raise it.
 - No git commit or push unless asked.
-- Ask before any paid model run, stating the reason and call count.
+- Never run anything that calls a real model (tests, test chats, evals, diagnostics) without the owner's explicit permission for that run. Ask first, stating the reason and call count. Permission for one run does not cover the next.
 - No live tests against a client's systems, including Meta, without permission. Never print secrets.
 - Change expected test answers only with the product owner's approval.
 - No code is copied from BKAI Vanika without removing hotel logic and credentials.

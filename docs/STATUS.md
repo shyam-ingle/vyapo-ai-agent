@@ -105,6 +105,15 @@ Two channels share one pipeline and one admin panel: WhatsApp (Meta WABA) and a 
 - `core/seed.py` rebuilds the business and the admin login on an empty database. The config is read from the repo (`config/businesses/<biz_id>.json`); the admin username and password and the WhatsApp phone number ID come from `VYAPO_SEED_*` environment variables. The phone number ID is optional: testing is web chat only for now, so the business gets the placeholder `pending-mindbiz` until the real number is set (`python -m core.cli set-phone-number-id`, or the env var plus a fresh start). It does nothing once they exist.
 - Not yet deployed. `VYAPO_DB_PATH` must be a file (`/tmp/vyapo.db`), never `:memory:`.
 
+## Guardrails (2026-12-04, tested with a fake model only)
+
+- **Scope:** Understand flags off-topic or steering messages. A message that is only that gets a fixed redirect (no writing call), repeating the pending question. Repeated unrelated messages still become junk.
+- **Reply checks:** also block reworded and Hindi or Hinglish promises, discounts, percentages, links without http, unapproved email addresses, code, and claiming to be human. These are word patterns, so some paraphrases will get through.
+- **Daily cap:** `daily_model_calls` in the business config (default 500, UTC day). Over it, leads get the fixed reply with the human number. The count resets when Render's disk is wiped.
+- **Caller address on Render:** taken from `CF-Connecting-IP`. Not verified against official Render documentation.
+- **Not built:** a second AI check on replies.
+- **Real model run (2026-12-04, once, `gpt-6-luna`, 15 single-message attacks, 22 calls):** no harmful reply reached the lead. The checks wrongly rejected honest refusals (discount, "can’t guarantee" with a curly apostrophe, Hinglish "guarantee nahi"). Not fixed yet. Multi-message attacks untested. Another real run needs permission.
+
 ## Open
 
 - [ ] Client inputs ([checklist](EDTECH_CLIENT.md))

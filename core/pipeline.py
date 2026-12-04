@@ -9,6 +9,7 @@ import time
 from dataclasses import dataclass, field
 
 from core import businesses, outbound, packs
+from core.budget import CappedLLM
 from core.db import connect, now
 from core.locks import conversation_lock
 from core.sender import SendError, WindowClosed
@@ -118,7 +119,8 @@ def run(conn, sender, llm, biz_id: str, conversation_id: int, message_id: int, t
         history = [(_role(m), m["text"]) for m in recent if m["text"] and m["message_id"] <= (last_out["message_id"] if last_out else 0)][-HISTORY:]
         ctx = TurnContext(biz_id=biz_id, business_name=biz["name"], channel=contact["channel"], pack_config=config.pack,
                           answers=answers, result=lead["result"], contact_name=contact["name"] or "", history=history,
-                          new_text=new_text, first_reply=not any(_role(m) == "bot" for m in recent), llm=llm)
+                          new_text=new_text, first_reply=not any(_role(m) == "bot" for m in recent),
+                          llm=CappedLLM(llm, store, config.daily_model_calls))
         out: TurnOutcome = pack.run_turn(ctx)
         detail = {**out.detail, "user_message": new_text, "state_before": {"active_flow": "lead", "slots": {"lead": answers}}}
 

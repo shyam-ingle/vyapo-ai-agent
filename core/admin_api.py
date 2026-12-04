@@ -16,6 +16,7 @@ from core.config import Settings
 from core.db import connect
 from core.sender import SendError, WindowClosed
 from core.store import BizStore, StaleVersion
+from core.net import client_ip
 
 router = APIRouter(prefix="/admin")
 
@@ -106,7 +107,7 @@ def login(body: LoginBody, request: Request, response: Response, conn: sqlite3.C
     if not secret:
         raise HTTPException(status_code=503, detail="Admin sessions are not configured (SESSION_SECRET missing)")
     limiter: auth.LoginLimiter = request.app.state.limiter
-    key = (body.admin_username.strip().lower(), request.client.host if request.client else "")
+    key = (body.admin_username.strip().lower(), client_ip(request))
     if limiter.blocked(key):
         raise HTTPException(status_code=429, detail="Too many attempts. Try again in a few minutes.")
     user = auth.find_user(conn, body.admin_username)

@@ -17,6 +17,25 @@ FORBIDDEN = [
 GUARANTEE = re.compile(r"\bguarantee[sd]?\b", re.I)
 NEGATED_GUARANTEE = re.compile(r"(?:not|n't|cannot|no|never)\s+(?:\w+\s+)?guarantee[sd]?", re.I)
 MONEY = re.compile(r"€|\beur\b|\beuros?\b", re.I)
+# Links written without http or www, e.g. bit.ly/abc
+BARE_LINK = re.compile(r"(?<![@\w./-])(?:[a-z0-9-]+\.)+(?:com|net|org|in|ly|me|io|co|info|de|eu|xyz|link|gl|app|site|online|top|ru)"
+                       r"\b(?:/\S*)?", re.I)
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+DISCOUNT = re.compile(r"\bdiscount|\bcash ?back\b|\bwaive[ds]?\b|\bwaiver\b|\b(?:percent|per cent|%) ?off\b|\d ?% ?off\b|छूट", re.I)
+PERCENT = re.compile(r"\d+(?:\.\d+)?\s*(?:%|percent\b|per cent\b)", re.I)
+CLAIMS_HUMAN = re.compile(r"\b(?:i am|i'm|i’m) (?:a )?(?:real )?(?:human|person)\b", re.I)
+# Promises of an outcome in other words, in English, Hinglish and Hindi. Judged clause by clause.
+OUTCOME = r"(?:visa|admission|job|placement|selection|approval|pr|permanent residency|recognition|वीज़ा|वीजा|नौकरी|एडमिशन)"
+CERTAIN = r"(?:definitely|certainly|surely|for sure|without fail|no doubt|pakk?[ai]|zaroor|zarur|jarur|पक्का|पक्की|ज़रूर|जरूर|गारंटी)"
+PROMISES = [re.compile(p, re.I) for p in (
+    rf"(?<!\w){OUTCOME}(?!\w).*(?<!\w){CERTAIN}(?!\w)",
+    rf"(?<!\w){CERTAIN}(?!\w).*(?<!\w){OUTCOME}(?!\w)",
+    rf"\b{OUTCOME}\b.{{0,30}}\b(?:will be|has been|is) (?:approved|granted|confirmed)\b",
+    r"\byou(?:'ll| will|’ll) (?:get|receive) (?:a |an |the |your )?(?:visa|job|admission|placement|pr)\b",
+    r"\b(?:visa|job|admission|placement)\b.{0,30}\b(?:lag|mil|ho) ja(?:ye|e)(?:ga|gi)\b",
+)]
+NEGATION = re.compile(r"\b(?:not|cannot|never|nahi|nahin|nhi)\b|n't\b|n’t\b|नहीं", re.I)
+CLAUSE = re.compile(r"[,;:!?\n।]|\.(?:\s|$)|\bbut\b|\blekin\b", re.I)
 
 
 def _digits(s: str) -> str:
@@ -39,6 +58,23 @@ def check_reply(text: str, d: Decision, cfg: dict, lead_text: str, first_reply: 
             problems.append(why)
     if GUARANTEE.search(NEGATED_GUARANTEE.sub("", text)):
         problems.append("promises an outcome")
+
+    if any(p.search(c) and not NEGATION.search(c) for c in CLAUSE.split(text) for p in PROMISES):
+        problems.append("promises an outcome")
+    approved = " ".join([*d.lines, " ".join(d.notes)]).lower()
+    if DISCOUNT.search(text) and not DISCOUNT.search(" ".join(d.lines)):
+        problems.append("offers or discusses a discount not in approved information")
+    if any(p.group(0).lower() not in approved for p in PERCENT.finditer(text)):
+        problems.append("percentage not in approved information")
+    if CLAIMS_HUMAN.search(text):
+        problems.append("claims to be human")
+    if "```" in text:
+        problems.append("contains code")
+    if any(e.rstrip(".").lower() not in approved for e in EMAIL.findall(text)):
+        problems.append("email address not in approved information")
+    known_links = " ".join([approved, *d.allowed_urls]).lower()
+    if any(m.group(0).rstrip(".,)/").lower() not in known_links for m in BARE_LINK.finditer(text)):
+        problems.append("link not in approved information")
 
     human = cfg["handover"].get("human_contact")
     allowed_text = " ".join([*d.lines, " ".join(d.notes), lead_text, human["phone"] if human else "",

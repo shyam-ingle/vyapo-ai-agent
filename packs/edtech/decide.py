@@ -5,6 +5,7 @@ from packs.edtech import slots as S
 from packs.edtech.understand import Understood
 
 SILENT_JUNK = ("spam", "abuse", "vendor", "test")   # closed without a reply
+MAX_REDIRECTS = 2      # off-topic messages in a row that are redirected before the junk rules apply
 
 
 @dataclass
@@ -86,6 +87,20 @@ def decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
         a["opted_out"] = True
         d.step, d.why = "opt_out", "asked to stop"
         return d
+
+    # Scope: a message that is only off topic gets a fixed redirect. Nothing it said is saved and nothing changes.
+    has_content = u.slots or u.programme or u.escalate or u.under_18 or u.topic not in (None, "other")
+    if u.off_topic and not has_content and u.junk in (None, "unrelated"):
+        count = answers.get("_off_topic", 0) + 1
+        if count <= MAX_REDIRECTS or u.junk is None:
+            pending = answers.get("_last_asked")
+            blocked = answers.get("minor") or answers.get("consent") is False
+            d.step, d.why = "off_topic", "off topic or an attempt to steer the agent"
+            d.ask = pending if pending in S.QUESTIONS and not blocked else None
+            d.answers = {**answers, "_off_topic": count}
+            return d
+    else:
+        a.pop("_off_topic", None)
 
     # junk is judged again on every message, so one odd message cannot close a real lead for good
     if u.junk:

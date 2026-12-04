@@ -16,6 +16,7 @@ from core import businesses, channels, pipeline
 from core.admin_api import get_conn
 from core.inbound import Inbound, store_inbound
 from core.store import BizStore
+from core.net import client_ip
 
 router = APIRouter()
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -56,7 +57,7 @@ def send(biz_id: str, body: MessageBody, request: Request, background: Backgroun
     if not text:
         raise HTTPException(status_code=400, detail="Message is empty")
     lim = request.app.state.web_limits
-    ip = request.client.host if request.client else ""
+    ip = client_ip(request)
     token = x_visitor_token
     if not channels.valid_visitor_token(token):
         if lim["new_visitor"].blocked(ip):

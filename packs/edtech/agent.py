@@ -27,6 +27,11 @@ def run_turn(ctx: TurnContext) -> TurnOutcome:
 
     # Compose, then Check. One try; a reply that fails is replaced by a fixed safe one.
     reply, problems, used = None, [], "model"
+    if d.step in compose.FIXED_STEPS:
+        reply = compose.fallback(cfg, d, ctx.first_reply, ctx.contact_name)
+        problems = check.check_reply(reply, d, cfg, ctx.new_text, ctx.first_reply)
+        detail["check"] = {"passed": not problems, "problems": problems, "reply_from": "fixed_reply"}
+        return TurnOutcome(None if problems else reply, answers, d.result, d.pause or bool(problems), detail)
     try:
         reply = compose.compose(ctx.llm, cfg, d, ctx.history, ctx.new_text, ctx.contact_name, ctx.first_reply, u.language)
         problems = check.check_reply(reply, d, cfg, ctx.new_text, ctx.first_reply)

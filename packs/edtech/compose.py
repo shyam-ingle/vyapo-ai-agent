@@ -7,7 +7,7 @@ from packs.edtech.decide import Decision
 
 STEP_GUIDE = {
     "ask": "Answer anything the lead asked (using only the approved statements), then ask the one question.",
-    "ask_programme": "Ask which programme they are interested in: nursing in Germany or physiotherapy (or something else).",
+    "ask_programme": "Answer anything the lead asked (using only the approved statements), then ask which programme they are interested in: nursing in Germany or physiotherapy (or something else).",
     "opt_out": "Confirm once that we will stop messaging them. Say nothing else and ask nothing.",
     "junk_close": "Politely say this number is for Mindbiz study and work-in-Europe enquiries. Ask nothing.",
     "minor_guardian": "Say you need a parent or guardian to be part of this chat before you can collect more details. Ask nothing else.",
@@ -55,7 +55,7 @@ def fallback(cfg: dict, d: Decision, first_reply: bool, contact_name: str) -> st
     q = S.QUESTIONS.get(d.ask or "", "") if d.ask else ""
     body = {
         "ask": f"{facts} {q}".strip(),
-        "ask_programme": "Which programme are you interested in: nursing in Germany or physiotherapy?",
+        "ask_programme": f"{facts} Which programme are you interested in: nursing in Germany or physiotherapy?".strip(),
         "opt_out": "Understood, I will not message you again.",
         "junk_close": f"This number is for {biz} study and work in Europe enquiries.",
         "minor_guardian": "Since you are under 18, please ask a parent or guardian to join this chat before we go further.",

@@ -5,7 +5,7 @@ from core.llm import LLMError
 from packs.edtech import slots as S
 
 TOPICS = ("fees", "journey_time", "salary", "german_course", "opportunity_card", "blocked_account",
-          "about", "eligibility", "other")
+          "about", "contact", "eligibility", "other")
 ESCALATE = ("asks_human", "complaint", "refund", "payment", "visa_refusal", "existing_student")
 JUNK = ("spam", "abuse", "wrong_number", "vendor", "test", "unrelated")
 
@@ -33,7 +33,8 @@ Return exactly these keys:
 - "programme": one of {programmes}, "nurse" (a nurse, B2 unknown), "other" (a different programme), or null if not mentioned
 - "slots": an object with only the keys you can fill from the messages. Allowed keys and values:
 {slot_help}
-- "topic": the topic of a question the lead asked, one of {topics}, or null if they asked none
+- "topic": the topic of a question the lead asked, one of {topics}, or null if they asked none.
+  contact = where the office is, the address or the email. about = who the company is
 - "escalate": one of {escalate} or null. asks_human = wants to talk to a person or get a call from a person
 - "opt_out": true only if they ask us to stop messaging them
 - "junk": one of {junk} or null. Use only when it is clear. A greeting, a short or badly written message is NOT junk

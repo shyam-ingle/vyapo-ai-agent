@@ -225,3 +225,12 @@ def test_seed_builds_business_and_login_once(tmp_path, monkeypatch):
     c2 = connect(st2.db_path)
     assert c2.execute("SELECT phone_number_id FROM businesses").fetchone()[0] == "pending-mindbiz"
     assert businesses.find_by_phone_number_id(c2, "") is None
+
+
+@pytest.mark.parametrize("compose", [None, ["Our office is at 12 Wrong Road 999999."]])
+def test_office_question_gets_the_configured_address(mb, compose):
+    """Also when the model's reply is rejected: the fixed reply still carries the address."""
+    say, replies, st = web(mb, FakeLLM([{"topic": "contact"}], compose=compose))
+    say("where is your office")
+    r = replies()[0]
+    assert CONFIG["pack"]["business"]["office"] in r and "Wrong Road" not in r and "?" in r

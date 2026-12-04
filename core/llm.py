@@ -1,12 +1,26 @@
 """The model behind Understand and Compose. Off unless VYAPO_LLM_MODEL is set. Tests use a fake."""
 import json
 import os
+import re
 
 import httpx
 
 
+# Not a secret and the same everywhere, so it lives here. Only reasoning models accept it.
+REASONING_EFFORT = "low"
+
+
 class LLMError(Exception):
     pass
+
+
+def _error_message(response) -> str:
+    """The provider's reason, shortened, with anything that looks like a key removed."""
+    try:
+        message = str(response.json()["error"]["message"])
+    except (KeyError, TypeError, ValueError):
+        return "no details"
+    return re.sub(r"sk-[A-Za-z0-9_*\-]+", "sk-***", message)[:300]
 
 
 class OpenAIChat:
@@ -16,10 +30,12 @@ class OpenAIChat:
         self.model, self.base_url, self.timeout = model, base_url, timeout
 
     def _chat(self, system: str, user: str, as_json: bool) -> str:
-        body = {"model": self.model, "temperature": 0.2,
+        # No temperature: reasoning models reject anything but their default.
+        body = {"model": self.model,
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
         if as_json:
             body["response_format"] = {"type": "json_object"}
+        body["reasoning_effort"] = REASONING_EFFORT
         key = os.getenv("OPENAI_API_KEY", "")
         headers = {"Authorization": f"Bearer {key}"} if key else {}
         try:
@@ -27,7 +43,7 @@ class OpenAIChat:
         except httpx.HTTPError as exc:
             raise LLMError(f"network error: {type(exc).__name__}") from exc
         if r.status_code != 200:
-            raise LLMError(f"model error {r.status_code}")
+            raise LLMError(f"model error {r.status_code}: {_error_message(r)}")
         try:
             return r.json()["choices"][0]["message"]["content"] or ""
         except (KeyError, IndexError, ValueError) as exc:

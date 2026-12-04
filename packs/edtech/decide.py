@@ -50,6 +50,10 @@ def _topic_lines(topic: str | None, cfg: dict) -> tuple[list, list, bool]:
         b = cfg["business"]
         points = [p for i, p in enumerate(b["trust_points"]) if f"business.trust_points[{i}]" not in unconfirmed]
         return [b["about"], *points], [], False
+    if topic == "contact":
+        b = cfg["business"]
+        return [f"Office address: {b['office']}.", f"Email: {b['email']}"], \
+               ["Give the address or email the lead asked for, exactly as written."], False
     if topic == "eligibility":
         return ["Our counsellor will confirm eligibility and recognition for your case."], \
                ["Do not say whether they are eligible."], False

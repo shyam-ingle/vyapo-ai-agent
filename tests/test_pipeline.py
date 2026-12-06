@@ -111,8 +111,8 @@ def test_human_request_pauses_bot_and_shares_number(mb):
     say("I want to talk to a person")
     ld, a, *_ = lead(mb, st["token"])
     assert ld["bot_paused"] == 1 and "98870" in replies()[0]
-    say("hello?")                       # bot is paused: no second reply
-    assert len(replies()) == 1
+    say("hello?")                       # bot is paused: only the one-time acknowledgement
+    assert len(replies()) == 2 and replies()[1] == "Your message has been shared with our counsellor."
 
 
 def test_other_programme_goes_to_a_person(mb):

@@ -164,6 +164,9 @@
           <span class="more-state" id="notifications-state"></span>
           <span class="more-switch" id="notifications-switch" aria-hidden="true"></span>
         </button>
+        <button type="button" class="more-item hidden" id="create-admin-btn" role="menuitem">
+          <span>Create business login</span>
+        </button>
         <div class="more-sep" role="separator"></div>
         <button type="button" class="more-item danger" id="logout-btn" role="menuitem">
           <i data-lucide="log-out"></i> Log out
@@ -441,6 +444,20 @@
       <p id="ios-install-hint" class="hidden">On iPhone/iPad, install this app to Home Screen for reliable push delivery.</p>
       <div class="modal-actions">
         <button id="notifications-help-close-btn" class="login-btn">Okay</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="create-admin-modal" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="create-admin-title">
+      <h3 id="create-admin-title">Create business login</h3>
+      <p>One shared login for the whole sales team of <strong id="create-admin-biz"></strong>.</p>
+      <input type="text" id="new-admin-username" placeholder="Username" class="login-input" autocomplete="off" />
+      <input type="password" id="new-admin-password" placeholder="Password (min 8 characters)" class="login-input" autocomplete="new-password" />
+      <p id="create-admin-msg" class="login-error hidden"></p>
+      <div class="modal-actions modal-actions-row">
+        <button id="create-admin-cancel-btn" class="login-btn secondary-btn">Cancel</button>
+        <button id="create-admin-submit-btn" class="login-btn">Create</button>
       </div>
     </div>
   </div>

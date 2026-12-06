@@ -32,7 +32,8 @@ def api(settings, conn, monkeypatch):
     businesses.set_config(conn, "alpha", cfg)
     auth.create_user(conn, "alpha_admin", PW, "admin", "alpha")
     auth.create_user(conn, "beta_admin", PW, "admin", "beta")
-    auth.create_user(conn, "root", PW, "super_admin", None)
+    monkeypatch.setenv("SUPER_ADMIN_USERNAME", "root")
+    monkeypatch.setenv("SUPER_ADMIN_PASSWORD_HASH", auth.hash_password(PW))
     app = create_app(settings)
     app.state.sender = FakeSender()
     return app

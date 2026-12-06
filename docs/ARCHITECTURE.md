@@ -116,7 +116,7 @@ The salesperson gets an alert, sees the chat in the admin panel, pauses the bot,
 | Table | Holds |
 |---|---|
 | `businesses`, `business_configs` | Business (tenant) and versioned config |
-| `users` | Username and hashed password. `super_admin` has no `biz_id` and reaches every business; `admin` and `sales` belong to one |
+| `users` | Username and hashed password for business logins (`admin`, `sales`), each belonging to one business. The super admin, who reaches every business, is in the environment, not in this table |
 | `contacts` | One row per sender and channel: `channel`, `external_id` (WhatsApp number or hash of the web visitor token), `phone`, `name` |
 | `conversations`, `messages` | Chat history |
 | `leads` | Source, answers, result, sales fields |
@@ -125,7 +125,7 @@ The salesperson gets an alert, sees the chat in the admin panel, pauses the bot,
 | `webhook_audit` | Raw webhook payloads for debugging |
 | `turn_traces` | Understood data, decision, reply, check result, timings, prompt, config and code versions |
 
-Stack: Python 3.11+, FastAPI, Vite admin panel, one interface to the LLM provider. Database: local SQLite for development, as BKAI Vanika does; Supabase (Postgres) later, with the same `biz_id` scoping.
+Stack: Python 3.11+, FastAPI, Vite admin panel, one interface to the LLM provider. Database: local SQLite for development, as BKAI Vanika does; Supabase (Postgres) through a direct connection, with the same `biz_id` scoping. `USE_LOCAL_DB` chooses the live one at startup; the two are separate databases.
 
 ```
 core/        gateway (WhatsApp), web_chat, channels, inbound, tenancy, pipeline, followups, capi, handover, storage

@@ -420,6 +420,47 @@ function updateHomeBadges(scopeChats) {
   syncHomeTabs();
 }
 
+// ── CREATE BUSINESS LOGIN (super admin) ────────────────────────────
+function showCreateAdminModal() {
+  if (!currentBizId) { toast('Pick a business first'); return; }
+  document.getElementById('create-admin-biz').textContent = bizNames[currentBizId] || currentBizId;
+  document.getElementById('new-admin-username').value = '';
+  document.getElementById('new-admin-password').value = '';
+  document.getElementById('create-admin-msg').classList.add('hidden');
+  const modal = document.getElementById('create-admin-modal');
+  modal.classList.remove('hidden');
+  modal.setAttribute('aria-hidden', 'false');
+  document.getElementById('new-admin-username').focus();
+}
+
+function hideCreateAdminModal() {
+  const modal = document.getElementById('create-admin-modal');
+  modal.classList.add('hidden');
+  modal.setAttribute('aria-hidden', 'true');
+  document.getElementById('new-admin-password').value = '';
+}
+
+async function submitCreateAdmin() {
+  const msg = document.getElementById('create-admin-msg');
+  const username = document.getElementById('new-admin-username').value.trim();
+  const password = document.getElementById('new-admin-password').value;
+  msg.classList.add('hidden');
+  try {
+    const res = await fetch(`/admin/businesses/${encodeURIComponent(currentBizId)}/admins`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
+    if (res.ok) {
+      hideCreateAdminModal();
+      toast(`Login "${username}" created for ${bizNames[currentBizId] || currentBizId}`);
+      return;
+    }
+    const err = await res.json().catch(() => ({}));
+    msg.textContent = typeof err.detail === 'string' ? err.detail : 'Could not create the login.';
+  } catch {
+    msg.textContent = 'Could not reach the server.';
+  }
+  msg.classList.remove('hidden');
+}
+
 async function maybeInitMasterAdmin(username = '') {
   // Only the super admin may list businesses; everyone else gets 403 and has one fixed business.
   try {
@@ -450,6 +491,7 @@ async function maybeInitMasterAdmin(username = '') {
         syncNotificationStatus();
       });
       updateAdminHeaderTitle();
+      document.getElementById('create-admin-btn')?.classList.remove('hidden');
       return true;
     }
   } catch (e) {
@@ -458,6 +500,7 @@ async function maybeInitMasterAdmin(username = '') {
 
   isMasterAdmin = false;
   localStorage.removeItem('is_master_admin');
+  document.getElementById('create-admin-btn')?.classList.add('hidden');
   document.getElementById('property-select').classList.add('hidden');
   updateAdminHeaderTitle();
   return false;
@@ -915,6 +958,13 @@ async function init() {
     if (e.key === 'Enter') document.getElementById('admin-password').focus();
   });
   document.getElementById('logout-btn')?.addEventListener('click', handleLogout);
+  document.getElementById('create-admin-btn')?.addEventListener('click', () => {
+    document.getElementById('main-dropdown-menu').classList.add('hidden');
+    document.getElementById('main-menu-btn').setAttribute('aria-expanded', 'false');
+    showCreateAdminModal();
+  });
+  document.getElementById('create-admin-cancel-btn')?.addEventListener('click', hideCreateAdminModal);
+  document.getElementById('create-admin-submit-btn')?.addEventListener('click', submitCreateAdmin);
   document.getElementById('refresh-chats-btn').addEventListener('click', handleManualRefresh);
 
   // Main menu & Dashboard

@@ -10,6 +10,10 @@ services:
     healthCheckPath: /health
     envVars:
       - {key: VYAPO_DB_PATH, value: /tmp/vyapo.db}
+      - {key: DATABASE_URL, sync: false}        # Supabase session pooler string; set in the dashboard
+      - {key: USE_LOCAL_DB, value: "false"}      # false = Supabase
+      - {key: SUPER_ADMIN_USERNAME, sync: false}
+      - {key: SUPER_ADMIN_PASSWORD_HASH, sync: false}   # python -m core.cli hash-password
       - {key: VYAPO_SEED_BIZ_ID, value: mindbiz}
       - {key: VYAPO_SEED_PACK, value: edtech}
       - {key: VYAPO_SEED_PHONE_NUMBER_ID, sync: false}

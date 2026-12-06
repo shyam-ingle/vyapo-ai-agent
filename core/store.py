@@ -42,8 +42,8 @@ class BizStore:
         self.conn.execute(
             "INSERT INTO contacts (biz_id, channel, external_id, phone, name, created_at) VALUES (?,?,?,?,?,?) "
             "ON CONFLICT (biz_id, channel, external_id) DO UPDATE SET "
-            "name = CASE WHEN excluded.name <> '' THEN excluded.name ELSE name END, "
-            "phone = CASE WHEN excluded.phone <> '' THEN excluded.phone ELSE phone END",
+            "name = CASE WHEN excluded.name <> '' THEN excluded.name ELSE contacts.name END, "
+            "phone = CASE WHEN excluded.phone <> '' THEN excluded.phone ELSE contacts.phone END",
             (self.biz_id, channel, external_id, phone, name, now()),
         )
         return self.conn.execute(
@@ -60,7 +60,7 @@ class BizStore:
     def get_or_create_conversation(self, contact_id: int) -> sqlite3.Row:
         self.conn.execute(
             "INSERT OR IGNORE INTO conversations (biz_id, contact_id, channel, created_at) "
-            "SELECT biz_id, contact_id, channel, ? FROM contacts WHERE biz_id = ? AND contact_id = ?",
+            "SELECT biz_id, contact_id, channel, CAST(? AS TEXT) FROM contacts WHERE biz_id = ? AND contact_id = ?",
             (now(), self.biz_id, contact_id),
         )
         return self.conn.execute(

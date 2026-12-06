@@ -1,7 +1,8 @@
 """Admin login: users with hashed passwords and a signed session cookie.
 
-One shared login per business, plus a super admin (no biz_id) who can open any business.
-There is no shared, master or fallback password in the environment.
+One shared login per business, kept in the database. The super admin (who can open every business) is not in the
+database: its username and password hash come from the environment (SUPER_ADMIN_USERNAME, SUPER_ADMIN_PASSWORD_HASH),
+so it works on whichever database is in use. Make a hash with: python -m core.cli hash-password
 """
 import base64
 import hashlib
@@ -15,7 +16,8 @@ from core.db import now
 
 COOKIE = "vyapo_admin"
 SESSION_TTL = 30 * 24 * 3600
-ROLES = ("super_admin", "admin")
+ROLES = ("admin", "sales")   # database users; the super admin lives in the environment
+ENV_USER_ID = "env"
 _SCRYPT = dict(n=2 ** 14, r=8, p=1, dklen=32)
 _DUMMY_HASH = None
 
@@ -37,6 +39,34 @@ def verify_password(password: str, stored: str) -> bool:
         return False
 
 
+def env_super_admin() -> dict | None:
+    """The super admin from the environment, shaped like a user row, or None when it is not configured."""
+    username = os.getenv("SUPER_ADMIN_USERNAME", "").strip()
+    pw_hash = os.getenv("SUPER_ADMIN_PASSWORD_HASH", "").strip()
+    if not username or not pw_hash:
+        return None
+    return {"user_id": ENV_USER_ID, "biz_id": None, "username": username, "password_hash": pw_hash, "role": "super_admin"}
+
+
+def is_super_admin_name(username: str) -> bool:
+    sup = env_super_admin()
+    return sup is not None and sup["username"].lower() == username.strip().lower()
+
+
+def authenticate(conn, username: str, password: str):
+    """The user for a correct username and password, else None. The super admin name is never looked up in the database."""
+    if is_super_admin_name(username):
+        user = env_super_admin()
+    else:
+        user = find_user(conn, username)
+        if user is not None and user["role"] == "super_admin":   # an old database row: not a way in any more
+            user = None
+    if user is None:
+        verify_unknown_user(password)
+        return None
+    return user if verify_password(password, user["password_hash"]) else None
+
+
 def verify_unknown_user(password: str) -> None:
     """Spend the same time as a real check so a missing username is not detectable by timing."""
     global _DUMMY_HASH
@@ -52,6 +82,8 @@ def create_user(conn: sqlite3.Connection, username: str, password: str, role: st
     username = username.strip()
     if not username:
         raise ValueError("username is required")
+    if is_super_admin_name(username):
+        raise ValueError("that username is reserved")
     with conn:
         conn.execute(
             "INSERT INTO users (biz_id, username, password_hash, role, created_at) VALUES (?,?,?,?,?)",
@@ -60,7 +92,7 @@ def create_user(conn: sqlite3.Connection, username: str, password: str, role: st
 
 
 def find_user(conn: sqlite3.Connection, username: str) -> sqlite3.Row | None:
-    return conn.execute("SELECT * FROM users WHERE username = ? COLLATE NOCASE", (username.strip(),)).fetchone()
+    return conn.execute("SELECT * FROM users WHERE lower(username) = lower(?)", (username.strip(),)).fetchone()
 
 
 # session token: base64(payload).signature, signed with SESSION_SECRET
@@ -95,7 +127,12 @@ def read_token(secret: str, token: str, conn: sqlite3.Connection) -> sqlite3.Row
         data = json.loads(_unb64(payload))
         if int(data["exp"]) < time.time():
             return None
-        user = conn.execute("SELECT * FROM users WHERE user_id = ?", (data["uid"],)).fetchone()
+        if data["uid"] == ENV_USER_ID:
+            user = env_super_admin()
+        else:
+            user = conn.execute("SELECT * FROM users WHERE user_id = ?", (data["uid"],)).fetchone()
+            if user is not None and user["role"] == "super_admin":
+                user = None
         if user is None or not hmac.compare_digest(data["pf"], _fingerprint(user)):
             return None
         return user

@@ -4,7 +4,7 @@ Decision (2026-12-04): the panel looks and behaves exactly like BKAI Vanika's. T
 
 ## Login model
 
-One login per business, shared by its whole sales team. One super admin can open every business. No roles inside a business. The `users` table already supports this: one `admin` row per business and one `super_admin` row with no `biz_id`. Hashed passwords, signed cookie session, no env fallback password.
+One login per business, shared by its whole sales team. One super admin can open every business. No roles inside a business. One `admin` row per business in the `users` table, created by the super admin; the super admin itself is in the environment (`SUPER_ADMIN_USERNAME`, `SUPER_ADMIN_PASSWORD_HASH`), not in the table. Hashed passwords, signed cookie session, no env fallback password.
 
 ## What was done to the copied source
 

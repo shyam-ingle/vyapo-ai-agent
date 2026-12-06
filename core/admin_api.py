@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from core import auth, businesses, channels, outbound
 from core.config import Settings
-from core.db import connect
+from core.db import connect_for
 from core.sender import SendError, WindowClosed
 from core.store import BizStore, StaleVersion
 from core.net import client_ip
@@ -25,7 +25,7 @@ STATUSES = ("in_progress", "qualified", "junk")
 
 # ── plumbing ────────────────────────────────────────────────────────
 def get_conn(request: Request) -> Iterator[sqlite3.Connection]:
-    conn = connect(request.app.state.settings.db_path)
+    conn = connect_for(request.app.state.settings)
     try:
         yield conn
     finally:
@@ -110,10 +110,8 @@ def login(body: LoginBody, request: Request, response: Response, conn: sqlite3.C
     key = (body.admin_username.strip().lower(), client_ip(request))
     if limiter.blocked(key):
         raise HTTPException(status_code=429, detail="Too many attempts. Try again in a few minutes.")
-    user = auth.find_user(conn, body.admin_username)
+    user = auth.authenticate(conn, body.admin_username, body.password)
     if user is None:
-        auth.verify_unknown_user(body.password)
-    if user is None or not auth.verify_password(body.password, user["password_hash"]):
         limiter.record_failure(key)
         raise HTTPException(status_code=401, detail="Invalid credentials")
     limiter.clear(key)
@@ -137,12 +135,44 @@ def me(user=Depends(current_user), conn: sqlite3.Connection = Depends(get_conn))
     return {"username": user["username"], "role": user["role"], "biz_id": biz["biz_id"], "biz_name": biz["name"]}
 
 
+def _super_only(user) -> None:
+    if user["role"] != "super_admin":
+        raise HTTPException(status_code=403, detail="Super admin only")
+
+
 @router.get("/businesses")
 def list_businesses(user=Depends(current_user), conn: sqlite3.Connection = Depends(get_conn)):
     if user["role"] != "super_admin":
         raise HTTPException(status_code=403, detail="Super admin only")
     rows = conn.execute("SELECT biz_id, name FROM businesses WHERE status = 'active' ORDER BY name").fetchall()
     return [{"id": r["biz_id"], "name": r["name"]} for r in rows]
+
+
+class NewAdminBody(BaseModel):
+    username: str
+    password: str
+
+
+@router.get("/businesses/{biz_id}/admins")
+def list_admins(biz_id: str, user=Depends(current_user), conn: sqlite3.Connection = Depends(get_conn)):
+    _super_only(user)
+    _business(conn, biz_id)
+    rows = conn.execute("SELECT username, role, created_at FROM users WHERE biz_id = ? ORDER BY user_id", (biz_id,)).fetchall()
+    return [{"username": r["username"], "role": r["role"], "created_at": r["created_at"]} for r in rows]
+
+
+@router.post("/businesses/{biz_id}/admins", status_code=201)
+def create_admin(biz_id: str, body: NewAdminBody, user=Depends(current_user), conn: sqlite3.Connection = Depends(get_conn)):
+    """The super admin creates the login a business's sales team shares."""
+    _super_only(user)
+    _business(conn, biz_id)
+    if auth.is_super_admin_name(body.username) or auth.find_user(conn, body.username) is not None:
+        raise HTTPException(status_code=409, detail="That username is already taken.")
+    try:
+        auth.create_user(conn, body.username, body.password, "admin", biz_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"ok": True, "username": body.username.strip(), "biz_id": biz_id}
 
 
 # ── chats ───────────────────────────────────────────────────────────

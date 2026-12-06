@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 
 from core import businesses, channels, outbound, packs
 from core.budget import CappedLLM
-from core.db import connect, now
+from core.db import connect_for, now
 from core.locks import conversation_lock
 from core.sender import SendError, WindowClosed
 from core.store import BizStore, StaleVersion
@@ -68,7 +68,7 @@ def run_job(app, biz_id: str, conversation_id: int | None, message_id: int | Non
     llm = getattr(app.state, "llm", None)
     if llm is None or conversation_id is None or message_id is None or trace_id is None:
         return
-    conn = connect(app.state.settings.db_path)
+    conn = connect_for(app.state.settings)
     try:
         run(conn, app.state.sender, llm, biz_id, conversation_id, message_id, trace_id)
     except Exception as exc:  # noqa: BLE001

@@ -22,6 +22,13 @@ def no_paid_model_calls(monkeypatch):
     monkeypatch.setattr("core.llm.OpenAIChat._chat", refuse)
 
 
+@pytest.fixture(autouse=True)
+def no_seed_from_env(monkeypatch):
+    """A developer's .env may name a seed business; tests build their own."""
+    for k in ("VYAPO_SEED_BIZ_ID", "VYAPO_SEED_ADMIN_USERNAME", "VYAPO_SEED_ADMIN_PASSWORD"):
+        monkeypatch.delenv(k, raising=False)
+
+
 @pytest.fixture
 def settings(tmp_path, monkeypatch):
     for k, v in SECRETS.items():

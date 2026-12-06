@@ -1,8 +1,21 @@
 # Status
 
-Last updated: 2026-12-04
+Last updated: 2026-12-06
 
 **Stage:** Phase 1, the admin back end and the Phase 2 pipeline with the nursing and physiotherapy slice built (not yet committed, not yet tested with a real model). 109 tests pass.
+
+## Supabase port, database choice and super admin (2026-12-06, built, not yet run against a real Postgres)
+
+- Owner decisions: port to Supabase now. The database is decided only by `USE_LOCAL_DB` in the environment, read at startup: `false` (the default) is Supabase, `true` is local SQLite. No switching while the app runs (a panel switch was built and removed the same day). The super admin's login is in the environment. The super admin creates the admin login of each business.
+- The backend connects straight to Postgres with `DATABASE_URL` (Supabase session pooler string). The Supabase Data API is off, so no Supabase API keys are used. RLS is on for every table, with no policies: the API roles see nothing, the backend's owner role is unaffected. Tenant isolation is still the `biz_id` data layer, as in [ARCHITECTURE.md](ARCHITECTURE.md).
+- `core/db.py`: `PgConnection` translates the SQLite-style SQL (`?`, `INSERT OR IGNORE`, `lastrowid`) so `core/store.py` is unchanged apart from two column qualifications. Postgres migrations are in `migrations/postgres/`, same file names; keep both sets in step (a test checks the names). The two databases are separate; nothing is copied between them.
+- Super admin: `SUPER_ADMIN_USERNAME` and `SUPER_ADMIN_PASSWORD_HASH` in the environment; make the hash with `python -m core.cli hash-password`. It works on either database because it is not stored in one. Changing the hash logs it out. Not configured means no super admin. A `super_admin` row in the database can no longer log in, and that username is reserved.
+- Business logins: the super admin creates them in the panel (More, "Create business login", for the business selected in the header) or with `POST /admin/businesses/{biz_id}/admins`; `GET` on the same path lists them. One shared `admin` login per business; the CLI `add-user --biz-id` still works. Not built: changing or resetting a business password.
+- Render: `render.yaml` sets `USE_LOCAL_DB=false` and takes `DATABASE_URL` from the dashboard.
+- Tests: translation, database choice, super admin and admin creation run on SQLite only. Not yet run against a real Postgres: needs the owner's go-ahead for a live run.
+- Free-tier usage (decided 2026-12-06): no changes now. Watch Supabase usage (database size, egress) for two weeks, to about 2026-12-20, then decide. Candidates, not approved: store audit payloads only for rejected webhooks, scheduled cleanup of `webhook_audit` and trace detail, a Postgres connection pool, slower panel polling. Limits to remember: 500 MB database (read-only when exceeded), 5 GB egress, pause after a week of inactivity (limits from memory, check Supabase pricing). The project is in Sydney; measure reply latency from the host.
+- Open: the per-conversation lock is still in-process; use a Postgres advisory lock before running more than one instance.
+- Test setup now ignores `VYAPO_SEED_*` from `.env` (they created an extra business and broke 53 tests on a machine with those set).
 
 ## Admin back end: built
 
@@ -10,7 +23,7 @@ Last updated: 2026-12-04
 - `core/admin_api.py`: all endpoints the panel calls (login, me, businesses, chats, chat, pause, lead-status, lead-remark, sales-outcome, send, lead-brief, turn-traces). Spec in [ADMIN_PANEL_DESIGN.md](ADMIN_PANEL_DESIGN.md).
 - `core/sender.py`: WhatsApp text sender. Never called in tests or checks; a fake is used.
 - `core/app.py` serves the built panel at `/admin/`. Run: `cd admin && npm install && npx vite build`, then `uvicorn core.main:app`.
-- Users: `python -m core.cli add-user --username X --biz-id mindbiz` (asks for a password) or `--super`.
+- Users: `python -m core.cli add-user --username X --biz-id mindbiz` (asks for a password). The super admin is in the environment, see the Supabase section.
 - Checked end to end in a browser with the real back end: login, inbox, chat, pause bot, send, set status, lead sheet. That run found a real bug (SQLite connection used across threads), now fixed with a test.
 - Rules enforced by the server: a business user reaches only their own business, and another business's chat reads as not found; send needs the bot paused; send refused after 24 hours since the lead's last message.
 - Not built: image upload and sending images, notifications (`/admin/notifications/*`, the panel shows a 404 for status), AI-written lead brief (Phase 2), full trace detail (Phase 2).
@@ -44,7 +57,7 @@ Last updated: 2026-12-04
 | Repository | Build in `vyapo-ai-agent` |
 | Product name | Vyapo |
 | Tenant key | `biz_id` (business id) on every row: chats, sessions, leads, traces, config. Same pattern as `hotel_id` in BKAI Vanika |
-| Database for now | Local SQLite or Postgres for development, as BKAI Vanika does with its local DB. Supabase later, when the user supplies a new project's keys |
+| Database | Local SQLite for development and Supabase (Postgres, direct connection, Data API off), chosen only by `USE_LOCAL_DB` at startup. No runtime switch (2026-12-06) |
 | Supabase and Meta tests | Not before Supabase is integrated. Phase 1 uses simulated, signed webhook payloads only |
 | Login | Username and password. One shared login per business for the whole sales team; no roles inside a business. One super admin can access all businesses |
 | Phase 1 scope | `followups` and `capi_events` tables wait until Phase 4 |
@@ -74,7 +87,7 @@ Front end copied from BKAI Vanika into `admin/` and stripped of hotel logic (cam
 ## Resolved on 2026-12-04
 
 - No Postgres row-level security, following BKAI Vanika. Scoping is by `biz_id` in a single data layer. ARCHITECTURE.md updated.
-- Users table with hashed passwords and roles; `super_admin` has no `biz_id`. No env fallback password.
+- Users table with hashed passwords for business logins. The super admin is in the environment as a hash (changed 2026-12-06); no plaintext password anywhere.
 
 ## Channels and web chat: built (2026-12-04)
 

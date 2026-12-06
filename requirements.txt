@@ -3,3 +3,4 @@ uvicorn
 pydantic>=2
 python-dotenv
 httpx
+psycopg[binary]>=3.2

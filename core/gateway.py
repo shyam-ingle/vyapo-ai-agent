@@ -7,7 +7,7 @@ from fastapi.responses import PlainTextResponse
 
 from core import businesses, pipeline, whatsapp
 from core.config import Settings
-from core.db import connect, now
+from core.db import connect_for, now
 from core.channels import WHATSAPP
 from core.inbound import Inbound, store_inbound
 
@@ -51,7 +51,7 @@ async def receive(request: Request, background: BackgroundTasks):
 
 
 def _handle(settings: Settings, body: bytes, signature: str, jobs: list | None = None) -> dict:
-    conn = connect(settings.db_path)
+    conn = connect_for(settings)
     try:
         try:
             payload = json.loads(body)

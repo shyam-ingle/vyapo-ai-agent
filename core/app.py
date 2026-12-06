@@ -7,13 +7,13 @@ from fastapi.staticfiles import StaticFiles
 from core import admin_api, auth, gateway, llm, web_chat
 from core.sender import WhatsAppSender
 from core.config import Settings
-from core.db import connect, migrate
+from core.db import connect_for, migrate
 from core.seed import seed_from_env
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
-    conn = connect(settings.db_path)
+    conn = connect_for(settings)
     migrate(conn)
     seed_from_env(conn)
     conn.close()

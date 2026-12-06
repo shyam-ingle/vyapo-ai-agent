@@ -21,6 +21,14 @@ The core does not read `pack`. The edtech pack checks it (`packs/edtech/schema.p
 - Display name in the panel header and chat page stays "Mindbiz" (short). The full name is in `pack.business.name`.
 - `web.welcome_message` is a draft written here, because the source has no web text and the agent must say it is an AI assistant in the first message. Mindbiz should approve it. No quick-option chips and no call button until the client chooses them.
 
+## Physiotherapy facts (2026-12-05)
+
+`pack.programmes[physiotherapist].facts` holds approved answers by question topic, taken from the client's webinar ad. The registration link and date go in `pack.materials.items.physiotherapist` (`webinar_link`, `webinar_date`); both are empty, and the date is not yet sent to leads.
+
+## Service flow keys (2026-12-06)
+
+Under `pack`: `slots` (every question and the answers it accepts), `service_question`, `closing_questions`, `groups`, `suggestions` (by education), and on each programme `label`, `education`, `accepts`, `ask`, `must_have`, `materials`, `group`, `when`. See [MINDBIZ_FLOW.md](MINDBIZ_FLOW.md).
+
 ## Still missing from Mindbiz
 
 See `pack.open_items` in the config file.

@@ -2,7 +2,6 @@
 import json
 
 from core.llm import LLMError
-from packs.edtech import slots as S
 from packs.edtech.decide import Decision
 
 # Steps answered with fixed wording only: the model is not asked to write, so it cannot be talked into anything.
@@ -14,12 +13,14 @@ SCOPE = ("Only discuss this company and studying or working abroad; for anything
 
 STEP_GUIDE = {
     "ask": "Answer anything the lead asked (using only the approved statements), then ask the one question.",
-    "ask_programme": "Answer anything the lead asked (using only the approved statements), then ask which programme they are interested in: nursing in Germany or physiotherapy (or something else).",
+    "ask_programme": "Answer anything the lead asked (using only the approved statements), then ask the one question. Copy its line breaks exactly, with each numbered option on its own line.",
+    "suggest": "Say kindly, using the approved statements, what could suit them, then ask the one question. Do not say they are not eligible.",
+    "answer": "Answer using only the approved statements. Ask nothing.",
     "opt_out": "Confirm once that we will stop messaging them. Say nothing else and ask nothing.",
-    "junk_close": "Politely say this number is for Mindbiz study and work-in-Europe enquiries. Ask nothing.",
+    "junk_close": "Politely say this number is only for study and work-in-Europe enquiries with this company. Ask nothing.",
     "minor_guardian": "Say you need a parent or guardian to be part of this chat before you can collect more details. Ask nothing else.",
     "consent_declined": "Say that is fine, we will not arrange calls, and they can still ask questions here.",
-    "not_met": "Say kindly that a counsellor can look at their options, because one requirement is not met yet. Do not say they are not eligible. Share the human contact number.",
+    "not_met": "Say our team will contact them with the best possible options, and share the human contact number. Mention approved statements. Do not say they are not eligible. Ask nothing.",
     "human_number": "Say a person can help, and share the human contact number. Invite them to rephrase if they like.",
     "out_of_slice": "Say that a counsellor will help with this programme and share the human contact number.",
     "handover": "Say a counsellor will contact them. Do not promise a time. Mention any approved statements below.",
@@ -40,7 +41,7 @@ def compose(llm, cfg: dict, d: Decision, history: list, lead_text: str, contact_
             first_reply: bool, language: str) -> str:
     human = cfg["handover"].get("human_contact")
     facts = {"step": STEP_GUIDE.get(d.step, ""), "approved_statements": d.lines, "notes_for_you": d.notes,
-             "question_to_ask": S.QUESTIONS.get(d.ask or "") if d.ask else None,
+             "question_to_ask": d.question,
              "human_contact_number": human["phone"] if (human and d.share_human) else None,
              "lead_name": contact_name or None, "lead_language": language or "same as the lead",
              "introduce_as_ai_assistant": first_reply, "ai_disclosure": cfg["agent"]["disclose_ai"]}
@@ -60,18 +61,20 @@ def fallback(cfg: dict, d: Decision, first_reply: bool, contact_name: str) -> st
     biz = cfg["business"]["name"]
     hello = (f"Hi{' ' + contact_name if contact_name else ''}! I'm {biz}'s AI assistant. " if first_reply else "")
     facts = " ".join(d.lines)
-    q = S.QUESTIONS.get(d.ask or "", "") if d.ask else ""
+    q = d.question or ""
     if d.step == "off_topic":
         redirect = f"I'm {biz}'s AI assistant, so I can only help with study and work in Germany and Europe."
         return f"{redirect} {q}".strip()
     body = {
         "ask": f"{facts} {q}".strip(),
-        "ask_programme": f"{facts} Which programme are you interested in: nursing in Germany or physiotherapy?".strip(),
+        "ask_programme": f"{facts} {q}".strip(),
+        "suggest": f"{facts} {q}".strip(),
+        "answer": facts or "Our team will contact you with the best possible options.",
         "opt_out": "Understood, I will not message you again.",
         "junk_close": f"This number is for {biz} study and work in Europe enquiries.",
         "minor_guardian": "Since you are under 18, please ask a parent or guardian to join this chat before we go further.",
         "consent_declined": "That is fine, we will not arrange calls. You can still ask me questions here.",
-        "not_met": f"A counsellor can look at your options in detail. You can reach them on {num}.",
+        "not_met": f"{facts} Our team will contact you with the best possible options. You can also reach them on {num}.".strip(),
         "human_number": f"A person can help you with this. You can reach our team on {num}.",
         "out_of_slice": f"A counsellor will help you with this programme. You can reach them on {num}.",
         "handover": f"{facts} Thank you! A counsellor will contact you soon.".strip(),
@@ -79,4 +82,6 @@ def fallback(cfg: dict, d: Decision, first_reply: bool, contact_name: str) -> st
     }[d.step]
     if d.share_human and num and num not in body:
         body += f" You can reach our team on {num}."
+    if hello and "\n" in body:                      # a list reads better with the greeting on its own
+        hello = hello.rstrip() + "\n\n"
     return (hello + body).strip()

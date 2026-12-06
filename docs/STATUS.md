@@ -114,6 +114,23 @@ Two channels share one pipeline and one admin panel: WhatsApp (Meta WABA) and a 
 - **Not built:** a second AI check on replies.
 - **Real model run (2026-12-04, once, `gpt-6-luna`, 15 single-message attacks, 22 calls):** no harmful reply reached the lead. The checks wrongly rejected honest refusals (discount, "can’t guarantee" with a curly apostrophe, Hinglish "guarantee nahi"). Fixed the same day, along with a reply telling a lead to email documents; checked with those replies and a fake model only. Multi-message attacks untested. Another real run needs permission.
 
+## Physiotherapy webinar (2026-12-05, tested with a fake model only)
+
+- **Source:** the client's webinar ad text, added as `facts` on the physiotherapist programme in the config. Other programmes can be given facts the same way.
+- **Behaviour:** questions on the webinar, jobs, salary, visa, German requirement, benefits and eligibility get the physiotherapy fact. A qualified physiotherapist is told about the free webinar.
+- **No registration link or date yet:** the agent says the team will send the link and records it for the counsellor.
+- **Salary:** the nurse figure can no longer be given to any other programme.
+- **Unchanged:** physiotherapy questions and qualification rules are still in `packs/edtech/slots.py`, although ARCHITECTURE says they are configuration.
+- **To confirm:** are final-year students eligible (the ad says graduates); conditions for the flight reimbursement of up to €500.
+
+## Service flow (2026-12-06, built from the whiteboard, tested with a fake model only)
+
+- See [MINDBIZ_FLOW.md](MINDBIZ_FLOW.md). It replaces the nursing and physiotherapy slice above: all services are handled.
+- Services, questions, education rules and suggestions are now in the business config, as ARCHITECTURE says; `packs/edtech/slots.py` only reads them. A database holding the old config needs `set-config`.
+- Only education disqualifies. German willingness, passport, exam body and study hours are no longer asked.
+- Four older tests were changed to the new behaviour, approved by the owner.
+- Not deployed. Not tried with a real model.
+
 ## Open
 
 - [ ] Client inputs ([checklist](EDTECH_CLIENT.md))
@@ -127,3 +144,15 @@ Two channels share one pipeline and one admin panel: WhatsApp (Meta WABA) and a 
 ## Next step
 
 Review the nursing and physiotherapy flows (`packs/edtech/`), choose the model, then run a few test chats. Each lead message costs 2 model calls. Commit when you say so.
+
+## First message wording (2026-12-06)
+
+- The owner approved service names written from the student's side, and a new option 5, "Something else, or not sure yet": the agent asks the highest education and suggests services. A named service that is not listed still goes to a person.
+- The owner approved the test changes this needs.
+- Confirmed by the owner: French courses are offered; Ausbildung is always paid. Still needed: French fees, timings and batch dates.
+- On web chat the welcome message already says it is an AI assistant, so the first reply does not repeat it (WhatsApp still does). Repeating the service list after "hello" is kept. The owner approved the one test change.
+
+## After a handover (2026-12-06)
+
+- When the agent has handed a chat over and the lead writes again, it sends one fixed line, "Your message has been shared with our counsellor." (`handover.paused_reply` in the config), then stays silent. No line is sent if a person has already replied, if the chat was paused by a person, or if the lead opted out.
+- Not built, by the owner's choice: recording opt-out requests while paused, noting an age correction, and an alert to the team.

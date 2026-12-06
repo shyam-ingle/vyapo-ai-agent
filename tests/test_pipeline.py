@@ -64,7 +64,8 @@ def test_first_reply_introduces_ai_and_asks_the_programme(mb):
     say, replies, st = web(mb, FakeLLM([{"language": "English"}]))
     say("hello")
     r = replies()
-    assert len(r) == 1 and "AI assistant" in r[0] and "?" in r[0]
+    assert "AI assistant" in CONFIG["web"]["welcome_message"]          # the web page has already said it
+    assert len(r) == 1 and "AI assistant" not in r[0] and "?" in r[0]
 
 
 def test_nurse_with_b2_goes_to_qualified_then_handover(mb):
@@ -95,11 +96,14 @@ def test_nurse_without_b2_becomes_nurse_training(mb):
 
 
 def test_not_met_stays_in_progress_and_shares_number(mb):
-    say, replies, st = web(mb, FakeLLM([{"programme": "physiotherapist", "slots": {"consent": True, "physio_degree": "none"}}]))
+    say, replies, st = web(mb, FakeLLM([{"programme": "physiotherapist", "slots": {"consent": True, "physio_degree": "none"}},
+                                       {"slots": {"education": "other"}}]))
     say("physio, no degree")
+    assert "highest education" in replies()[0]          # asked first, so another service can be suggested
+    say("something else")
     ld, a, *_ = lead(mb, st["token"])
     assert ld["result"] == "in_progress" and "must-have not met" in a["result_reason"]
-    assert "98870" in replies()[0] and not ld["bot_paused"]
+    assert "98870" in replies()[-1] and not ld["bot_paused"]
 
 
 def test_human_request_pauses_bot_and_shares_number(mb):
@@ -112,10 +116,10 @@ def test_human_request_pauses_bot_and_shares_number(mb):
 
 
 def test_other_programme_goes_to_a_person(mb):
-    say, replies, st = web(mb, FakeLLM([{"programme": "dentist"}]))
-    say("dentist")
+    say, replies, st = web(mb, FakeLLM([{"programme": "other"}]))
+    say("pilot training")
     ld, a, *_ = lead(mb, st["token"])
-    assert ld["bot_paused"] == 1 and a["programme"] == "dentist" and "98870" in replies()[0]
+    assert ld["bot_paused"] == 1 and a["programme"] == "other" and "98870" in replies()[0]
 
 
 def test_opt_out_confirms_once_then_silent(mb):
@@ -234,3 +238,67 @@ def test_office_question_gets_the_configured_address(mb, compose):
     say("where is your office")
     r = replies()[0]
     assert CONFIG["pack"]["business"]["office"] in r and "Wrong Road" not in r and "?" in r
+
+
+PHYSIO_FACTS = next(p for p in CONFIG["pack"]["programmes"] if p["id"] == "physiotherapist")["facts"]
+
+
+@pytest.mark.parametrize("topic", sorted(PHYSIO_FACTS))
+def test_physio_question_gets_the_configured_fact_and_passes_the_check(mb, topic):
+    """The fixed reply built from each fact must itself pass the check."""
+    say, replies, st = web(mb, FakeLLM([{"programme": "physiotherapist", "topic": topic}], compose=["too short?? ??"]))
+    say("question")
+    assert PHYSIO_FACTS[topic] in replies()[0]
+
+
+def test_physio_webinar_without_a_link_is_noted_for_the_counsellor(mb):
+    say, replies, st = web(mb, FakeLLM([{"programme": "physiotherapist", "topic": "webinar"}]))
+    say("how do I join the webinar")
+    assert "registration link" in replies()[0] and "http" not in replies()[0]
+    assert "webinar registration link" in lead(mb, st["token"])[1]["open_questions"]
+
+
+def test_qualified_physio_fresher_is_invited_to_the_webinar(mb):
+    say, replies, st = web(mb, FakeLLM([{"programme": "physiotherapist", "slots": {
+        "consent": True, "physio_degree": "BPT", "degree_status": "passed", "willing_to_learn_german": True,
+        "german_level": "none", "experience_years": 0}}]))
+    say("BPT fresher, happy to learn German")
+    ld, a, *_ = lead(mb, st["token"])
+    assert ld["result"] == "qualified" and "webinar" in replies()[0] and a["material_sent"].startswith("pending")
+
+
+def test_nurse_salary_is_never_given_to_a_physio():
+    from packs.edtech.decide import _topic_lines
+    cfg = {**CONFIG["pack"], "unconfirmed": [], "programmes": [{"id": "physiotherapist"}]}
+    assert "3,000" not in " ".join(_topic_lines("salary", cfg, "physiotherapist")[0])
+    assert "3,000" in " ".join(_topic_lines("salary", cfg, "nurse_b2")[0])
+
+
+ACK = "Your message has been shared with our counsellor."
+
+
+def test_after_a_handover_one_acknowledgement_then_silence(mb):
+    say, replies, st = web(mb, FakeLLM([{"programme": "nurse", "escalate": "asks_human"}]))
+    say("I want to talk to a person")
+    say("what is the A1 fee?")
+    say("my name is Anu")
+    assert replies()[1:] == [ACK]                      # said once; the AI does not answer the questions
+
+
+def test_no_acknowledgement_when_a_person_has_already_replied(mb, conn):
+    say, replies, st = web(mb, FakeLLM([{"programme": "nurse", "escalate": "asks_human"}]))
+    say("I want to talk to a person")
+    with conn:
+        BizStore(conn, "mindbiz").add_message(1, "out", None, "text", "Hi, this is Anu from Mindbiz", {"sent_by": "human:anu"})
+    say("thanks")
+    assert ACK not in replies()
+
+
+def test_a_lead_paused_by_a_person_is_not_acknowledged(mb):
+    say, replies, st = web(mb, FakeLLM([{"programme": "nurse"}]))
+    say("hello")
+    ld, a, store, conv = lead(mb, st["token"])
+    store.update_lead(ld["lead_id"], ld["version"], bot_paused=1)
+    store.conn.commit()
+    say("anyone there?")
+    assert ACK not in replies()

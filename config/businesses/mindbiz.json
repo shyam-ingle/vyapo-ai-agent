@@ -10,7 +10,7 @@
   },
   "meta": {},
   "web": {
-    "welcome_message": "Hi! I'm Mindbiz's AI assistant. Which programme are you interested in?"
+    "welcome_message": "Hi! I'm Mindbiz's AI assistant.\n\nWhat are you looking for?\n\n1) Nursing jobs in Germany\n2) Physiotherapy jobs in Germany\n3) Study in Europe, or Ausbildung (paid job training) in Germany\n4) German or French language course\n5) Something else, or not sure yet"
   },
   "pack": {
     "business": {
@@ -69,12 +69,13 @@
       ]
     },
     "conversation_flow": [
-      "Greet, introduce as AI assistant, confirm which programme they asked about",
-      "Ask consent to be contacted",
-      "Ask common questions, then programme questions",
+      "Greet, introduce as AI assistant, ask which service",
+      "Check education for that service",
+      "If it does not fit, suggest a service that fits their education; if nothing fits, the team contacts them",
+      "Ask up to three questions for the service",
       "Share the matching material",
-      "Offer a next step (counselling call or webinar)",
-      "Categorise, summarise, hand over"
+      "Ask name, city, start time, permission to call and call time",
+      "Hand over to sales"
     ],
     "common_questions": [
       "Full name",
@@ -90,149 +91,321 @@
         "id": "nurse_b2",
         "name": "Nurses with B2 German",
         "ask": [
-          "GNM / B.Sc / Post-B.Sc",
-          "nursing registration",
-          "B2 certificate and exam body",
-          "work experience",
-          "passport"
+          "german_level",
+          "experience_years",
+          "nursing_registration"
         ],
         "must_have": [
-          "nursing qualification",
-          "B2 certificate"
+          {
+            "slot": "education",
+            "label": "nursing qualification",
+            "any_of": [
+              "nursing"
+            ]
+          }
         ],
-        "priority": "high"
+        "priority": "high",
+        "education": "nursing_qualification",
+        "accepts": [
+          "nursing"
+        ],
+        "materials": "nurse",
+        "group": "nurse",
+        "label": "Nursing jobs in Germany",
+        "when": {
+          "german_level": [
+            "B2",
+            "C1"
+          ]
+        }
       },
       {
         "id": "nurse_training",
         "name": "Nurses without B2",
         "ask": [
-          "GNM / B.Sc / Post-B.Sc",
-          "final year or passed",
-          "current German level",
-          "hours available to study"
+          "german_level",
+          "experience_years",
+          "nursing_registration"
         ],
         "must_have": [
-          "nursing qualification or final year",
-          "willing to learn up to B2"
+          {
+            "slot": "education",
+            "label": "nursing qualification",
+            "any_of": [
+              "nursing"
+            ]
+          }
         ],
-        "priority": "high"
+        "priority": "high",
+        "education": "nursing_qualification",
+        "accepts": [
+          "nursing"
+        ],
+        "materials": "nurse",
+        "group": "nurse",
+        "label": "Nursing jobs in Germany",
+        "when": {
+          "german_level": [
+            "none",
+            "A1",
+            "A2",
+            "B1"
+          ],
+          "german_b2_certificate": [
+            false
+          ]
+        }
       },
       {
         "id": "physiotherapist",
         "name": "Physiotherapists",
         "ask": [
-          "BPT / MPT",
-          "German level",
-          "work experience",
-          "passport"
+          "german_level",
+          "experience_years",
+          "degree_status"
         ],
         "must_have": [
-          "physiotherapy degree or final year",
-          "willing to learn German"
+          {
+            "slot": "education",
+            "label": "physiotherapy degree",
+            "any_of": [
+              "physio"
+            ]
+          },
+          {
+            "slot": "degree_status",
+            "label": "passed or final year",
+            "any_of": [
+              "passed",
+              "final_year"
+            ]
+          }
         ],
-        "note": "Required German level to be confirmed by a counsellor."
+        "note": "Required German level to be confirmed by a counsellor.",
+        "facts": {
+          "webinar": "We have a free live information webinar for physiotherapists on jobs in Germany, salary and benefits, visa and licensing, German language requirements and training, flight reimbursement, life and career there, and how freshers can apply.",
+          "eligibility": "This is open to BPT and MPT graduates, and freshers are welcome.",
+          "jobs": "Job opportunities for physiotherapists in Germany are explained in our free live webinar.",
+          "salary": "Salary and benefits are explained in our free live webinar. Any figure is gross and not guaranteed.",
+          "visa": "The visa and licensing process is explained in our free live webinar.",
+          "german_requirement": "German language requirements and training are explained in our free live webinar.",
+          "benefits": "Flight reimbursement of up to €500 is one of the benefits explained in our free live webinar."
+        },
+        "label": "Physiotherapy jobs in Germany",
+        "education": "physio_degree",
+        "accepts": [
+          "physio"
+        ],
+        "materials": "physiotherapist"
       },
       {
         "id": "dentist",
         "name": "Dentists",
         "ask": [
-          "BDS / MDS",
-          "dental registration",
-          "German level",
-          "work experience"
+          "german_level",
+          "experience_years",
+          "dental_registration"
         ],
         "must_have": [
-          "dental degree",
-          "willing to learn German to B2 and specialist C1"
+          {
+            "slot": "education",
+            "label": "dental degree",
+            "any_of": [
+              "dental"
+            ]
+          }
         ],
-        "note": "A German licence (Approbation) is required."
+        "note": "A German licence (Approbation) is required.",
+        "label": "Dentist jobs in Germany",
+        "education": "education",
+        "education_question": "Do you have a BDS or MDS degree?",
+        "accepts": [
+          "dental"
+        ],
+        "materials": "dentist"
       },
       {
         "id": "civil_engineer",
         "name": "Civil engineers",
         "ask": [
-          "diploma / B.Tech / M.Tech",
-          "experience",
-          "German level",
-          "wants job or study"
+          "german_level",
+          "experience_years",
+          "civil_goal"
         ],
         "must_have": [
-          "civil engineering qualification"
-        ]
+          {
+            "slot": "education",
+            "label": "civil engineering qualification",
+            "any_of": [
+              "civil_diploma",
+              "civil_degree"
+            ]
+          }
+        ],
+        "label": "Civil engineering careers in Europe",
+        "education": "education",
+        "education_question": "What is your civil engineering qualification: diploma, B.Tech or M.Tech?",
+        "accepts": [
+          "civil_diploma",
+          "civil_degree"
+        ],
+        "materials": "civil_engineer"
       },
       {
         "id": "bachelors",
         "name": "Bachelor's in Germany and Europe",
         "ask": [
-          "Class 12 stream and marks",
-          "English test",
-          "preferred course",
-          "budget",
-          "parent involved"
+          "subject",
+          "class12_marks",
+          "test_score"
         ],
         "must_have": [
-          "Class 12 passed or appearing"
+          {
+            "slot": "education",
+            "label": "Class 12",
+            "any_of": [
+              "class_12",
+              "class_12_appearing"
+            ]
+          }
         ],
-        "note": "Do not confirm direct entry after Class 12. A counsellor checks the route."
+        "note": "Do not confirm direct entry after Class 12. A counsellor checks the route.",
+        "label": "Bachelor's in Europe",
+        "education": "education",
+        "education_question": "Have you passed Class 12, or are you appearing for it?",
+        "accepts": [
+          "class_12",
+          "class_12_appearing"
+        ],
+        "materials": "study"
       },
       {
         "id": "masters",
         "name": "Master's in Europe",
         "ask": [
-          "degree and marks",
           "subject",
-          "English test",
-          "preferred intake",
-          "budget"
+          "degree_marks",
+          "test_score"
         ],
         "must_have": [
-          "bachelor's degree or final year"
+          {
+            "slot": "education",
+            "label": "bachelor's degree",
+            "any_of": [
+              "bachelor_final",
+              "bachelor",
+              "civil_degree",
+              "nursing",
+              "physio",
+              "dental"
+            ]
+          }
         ],
-        "note": "Some applicants need the dMAT for their APS certificate."
+        "note": "Some applicants need the dMAT for their APS certificate.",
+        "label": "Master's in Europe",
+        "education": "education",
+        "education_question": "Which bachelor's degree do you have, or are you completing?",
+        "accepts": [
+          "bachelor_final",
+          "bachelor",
+          "civil_degree",
+          "nursing",
+          "physio",
+          "dental"
+        ],
+        "materials": "study"
       },
       {
         "id": "vocational_dual",
         "name": "Vocational training (Ausbildung) and dual study",
         "ask": [
-          "Class 12 or diploma",
-          "preferred field",
-          "German level",
-          "age"
+          "field",
+          "age",
+          "german_level"
         ],
         "must_have": [
-          "completed or completing Class 12",
-          "willing to learn German"
-        ]
+          {
+            "slot": "education",
+            "label": "Class 12 or diploma",
+            "any_of": [
+              "class_12",
+              "class_12_appearing",
+              "diploma",
+              "civil_diploma"
+            ]
+          }
+        ],
+        "label": "Ausbildung (job training in Germany)",
+        "education": "education",
+        "education_question": "Have you completed Class 12 or a diploma?",
+        "accepts": [
+          "class_12",
+          "class_12_appearing",
+          "diploma",
+          "civil_diploma"
+        ],
+        "materials": "vocational_dual"
       },
       {
         "id": "job_search_visa",
         "name": "Opportunity Card (job-search visa)",
         "ask": [
-          "degree or trade qualification",
-          "experience",
-          "German and English level",
-          "age",
+          "field_experience",
+          "language_level",
           "funds"
         ],
         "must_have": [
-          "recognised degree or vocational qualification"
+          {
+            "slot": "education",
+            "label": "degree or vocational qualification",
+            "any_of": [
+              "bachelor",
+              "civil_degree",
+              "civil_diploma",
+              "diploma",
+              "nursing",
+              "physio",
+              "dental"
+            ]
+          }
         ],
-        "note": "Final eligibility is points or recognition based. A counsellor decides."
+        "note": "Final eligibility is points or recognition based. A counsellor decides.",
+        "label": "Job-search visa for Germany (Opportunity Card)",
+        "education": "education",
+        "education_question": "What is your degree or trade qualification?",
+        "accepts": [
+          "bachelor",
+          "civil_degree",
+          "civil_diploma",
+          "diploma",
+          "nursing",
+          "physio",
+          "dental"
+        ],
+        "materials": "job_search_visa"
       },
       {
         "id": "language_course",
         "name": "German and French courses",
         "ask": [
-          "language",
-          "current level",
-          "online or Jaipur classroom",
-          "preferred batch timing",
-          "student age"
+          "course_language",
+          "current_level",
+          "course_mode"
         ],
         "must_have": [
-          "wants to join a batch"
+          {
+            "slot": "course_language",
+            "label": "wants to join a course",
+            "any_of": [
+              "German",
+              "French"
+            ]
+          }
         ],
-        "note": "For school students, speak with a parent or guardian."
+        "note": "For school students, speak with a parent or guardian.",
+        "label": "German or French language courses",
+        "accepts": [],
+        "materials": "language_course"
       }
     ],
     "knowledge": {
@@ -266,7 +439,8 @@
         "Avila",
         "IBAT (GUS)",
         "LIM"
-      ]
+      ],
+      "ausbildung": "Ausbildung is job training in Germany. You learn at a company and a vocational school, and get a monthly stipend while training. You need to learn German first."
     },
     "materials": {
       "items": {
@@ -276,7 +450,9 @@
           "webinar_date": null
         },
         "physiotherapist": {
-          "brochure": null
+          "brochure": null,
+          "webinar_link": null,
+          "webinar_date": null
         },
         "dentist": {
           "brochure": null
@@ -332,6 +508,7 @@
         "ad_campaign"
       ],
       "tell_lead": "Say a counsellor will contact them, and when, based on office hours.",
+      "paused_reply": "Your message has been shared with our counsellor.",
       "human_contact": {
         "phone": "+91 98870 20529",
         "share_when": [
@@ -382,6 +559,7 @@
       "Proof for '500+ professionals trained and placed'",
       "Nurse salary: website says EUR 2,600-2,900 before and 3,000-3,400 after recognition; a live ad says EUR 2,400-3,200. Confirm one version",
       "French course details, next batch dates, fees for other programmes",
+      "Physiotherapy webinar registration link and date; conditions for flight reimbursement up to €500; whether final-year students are eligible",
       "All brochure, webinar, checklist, guide and demo class links, and the nursing webinar date"
     ],
     "results": {
@@ -401,6 +579,299 @@
     "opt_out": {
       "rule": "Asks to stop.",
       "action": "Confirm once and stop all messages."
-    }
+    },
+    "slots": {
+      "education": {
+        "ask": "What is your highest education so far?",
+        "kind": "enum",
+        "values": [
+          "below_12",
+          "class_12_appearing",
+          "class_12",
+          "diploma",
+          "civil_diploma",
+          "civil_degree",
+          "nursing",
+          "physio",
+          "dental",
+          "bachelor_final",
+          "bachelor",
+          "other"
+        ],
+        "hint": "their highest education. nursing = GNM, B.Sc or Post-B.Sc Nursing; physio = BPT or MPT; dental = BDS or MDS; civil_degree = B.Tech or M.Tech civil; bachelor = any other degree"
+      },
+      "nursing_qualification": {
+        "ask": "What is your nursing qualification: GNM, B.Sc Nursing or Post-B.Sc?",
+        "kind": "enum",
+        "values": [
+          "GNM",
+          "BSc",
+          "PostBSc",
+          "other",
+          "none"
+        ],
+        "implies": {
+          "GNM": {
+            "education": "nursing"
+          },
+          "BSc": {
+            "education": "nursing"
+          },
+          "PostBSc": {
+            "education": "nursing"
+          }
+        }
+      },
+      "physio_degree": {
+        "ask": "Is your degree BPT or MPT?",
+        "kind": "enum",
+        "values": [
+          "BPT",
+          "MPT",
+          "other",
+          "none"
+        ],
+        "implies": {
+          "BPT": {
+            "education": "physio"
+          },
+          "MPT": {
+            "education": "physio"
+          }
+        }
+      },
+      "german_level": {
+        "ask": "What is your German level, if any?",
+        "kind": "enum",
+        "values": [
+          "none",
+          "A1",
+          "A2",
+          "B1",
+          "B2",
+          "C1"
+        ]
+      },
+      "german_b2_certificate": {
+        "ask": "Do you already have a German B2 certificate?",
+        "kind": "bool",
+        "implies": {
+          "true": {
+            "german_level": "B2"
+          }
+        }
+      },
+      "experience_years": {
+        "ask": "How many years of work experience do you have?",
+        "kind": "number"
+      },
+      "nursing_registration": {
+        "ask": "Are you registered with a nursing council?",
+        "kind": "bool"
+      },
+      "dental_registration": {
+        "ask": "Are you registered with a dental council?",
+        "kind": "bool"
+      },
+      "degree_status": {
+        "ask": "Have you completed your degree, or are you in the final year?",
+        "kind": "enum",
+        "values": [
+          "passed",
+          "final_year",
+          "not_yet"
+        ]
+      },
+      "civil_goal": {
+        "ask": "Are you looking for a job or a Master's in Europe?",
+        "kind": "enum",
+        "values": [
+          "job",
+          "masters",
+          "unsure"
+        ]
+      },
+      "subject": {
+        "ask": "Which subject would you like to study?",
+        "kind": "text"
+      },
+      "class12_marks": {
+        "ask": "What was your Class 12 stream and marks?",
+        "kind": "text"
+      },
+      "degree_marks": {
+        "ask": "What are your degree marks or CGPA?",
+        "kind": "text"
+      },
+      "test_score": {
+        "ask": "Do you have any German or English test score?",
+        "kind": "text",
+        "hint": "short text, or 'none'"
+      },
+      "field": {
+        "ask": "Which field of training interests you?",
+        "kind": "text"
+      },
+      "age": {
+        "ask": "How old are you?",
+        "kind": "number"
+      },
+      "field_experience": {
+        "ask": "What is your field, and how much experience do you have?",
+        "kind": "text"
+      },
+      "language_level": {
+        "ask": "What is your German or English level?",
+        "kind": "text"
+      },
+      "funds": {
+        "ask": "Can you fund your own stay while you search for a job?",
+        "kind": "bool"
+      },
+      "course_language": {
+        "ask": "Would you like to learn German or French?",
+        "kind": "enum",
+        "values": [
+          "German",
+          "French"
+        ]
+      },
+      "current_level": {
+        "ask": "What is your current level in that language?",
+        "kind": "text"
+      },
+      "course_mode": {
+        "ask": "Would you prefer online classes or the Jaipur classroom?",
+        "kind": "enum",
+        "values": [
+          "online",
+          "classroom"
+        ]
+      },
+      "name": {
+        "ask": "May I know your full name?",
+        "kind": "text"
+      },
+      "city": {
+        "ask": "Which city are you in right now?",
+        "kind": "text"
+      },
+      "start_timeline": {
+        "ask": "When would you like to start: within 6 months, or later?",
+        "kind": "enum",
+        "values": [
+          "within_6_months",
+          "later",
+          "unsure"
+        ]
+      },
+      "agrees_to_call": {
+        "ask": "May our counsellor call you to go through the next steps?",
+        "kind": "bool"
+      },
+      "preferred_call_time": {
+        "ask": "What is the best time for a call?",
+        "kind": "text"
+      },
+      "consent": {
+        "ask": "Is it okay if our counsellor contacts you about this?",
+        "kind": "bool",
+        "hint": "true or false: whether we may contact them"
+      },
+      "accept_suggestion": {
+        "ask": "Would you like to know more about it?",
+        "kind": "bool",
+        "hint": "true or false: whether they want the service we just suggested"
+      }
+    },
+    "service_question": "What are you looking for?\n\n1) Nursing jobs in Germany\n2) Physiotherapy jobs in Germany\n3) Study in Europe, or Ausbildung (paid job training) in Germany\n4) German or French language course\n5) Something else, or not sure yet",
+    "closing_questions": [
+      "name",
+      "city",
+      "start_timeline",
+      "agrees_to_call",
+      "preferred_call_time"
+    ],
+    "groups": {
+      "nurse": {
+        "label": "Nursing jobs in Germany"
+      },
+      "study": {
+        "label": "Study in Europe or Ausbildung",
+        "ask": "Are you looking for a Bachelor's, a Master's, or Ausbildung (job training in Germany)?"
+      }
+    },
+    "suggestions": {
+      "below_12": {
+        "services": [
+          "language_course"
+        ],
+        "say": "You can plan for this after Class 12. You can start learning German now."
+      },
+      "class_12_appearing": {
+        "services": [
+          "language_course"
+        ],
+        "say": "You can start learning German now, and look at Ausbildung or a Bachelor's later."
+      },
+      "class_12": {
+        "services": [
+          "vocational_dual",
+          "bachelors"
+        ],
+        "say": "Ausbildung (German first) or a Bachelor's could suit you."
+      },
+      "diploma": {
+        "services": [
+          "vocational_dual",
+          "job_search_visa"
+        ]
+      },
+      "civil_diploma": {
+        "services": [
+          "civil_engineer",
+          "vocational_dual"
+        ]
+      },
+      "civil_degree": {
+        "services": [
+          "civil_engineer",
+          "masters"
+        ]
+      },
+      "nursing": {
+        "services": [
+          "nurse"
+        ]
+      },
+      "physio": {
+        "services": [
+          "physiotherapist"
+        ]
+      },
+      "dental": {
+        "services": [
+          "dentist"
+        ]
+      },
+      "bachelor_final": {
+        "services": [
+          "masters"
+        ]
+      },
+      "bachelor": {
+        "services": [
+          "masters",
+          "job_search_visa"
+        ]
+      }
+    },
+    "service_options": [
+      "nurse",
+      "physiotherapist",
+      "study",
+      "language_course",
+      "unsure"
+    ]
   }
 }

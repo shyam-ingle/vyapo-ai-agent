@@ -5,6 +5,8 @@ given yet is null; the pipeline must treat null as "not confirmed" and never fil
 """
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from packs.edtech.understand import TOPICS
+
 RESULTS = ("in_progress", "qualified", "junk")  # the same three the core and the admin panel use
 
 
@@ -42,13 +44,45 @@ class Objective(_Strict):
     not_the_job: list[str] = []
 
 
+class Slot(_Strict):
+    ask: str
+    kind: str = Field(pattern="^(bool|enum|text|number)$")
+    values: list[str] = []
+    hint: str | None = None
+    implies: dict[str, dict[str, str]] = {}
+
+
+class Requirement(_Strict):
+    slot: str
+    any_of: list[str | bool] = Field(min_length=1)
+    label: str
+
+
+class Group(_Strict):
+    label: str
+    ask: str | None = None
+
+
+class Suggestion(_Strict):
+    services: list[str] = Field(min_length=1)
+    say: str | None = None
+
+
 class Programme(_Strict):
     id: str
     name: str
-    ask: list[str] = Field(min_length=1)
-    must_have: list[str] = Field(min_length=1)
+    label: str                          # what a lead is told the service is called
+    education: str | None = None        # the question slot that checks education; none means anyone
+    education_question: str | None = None
+    accepts: list[str] = []             # values of the `education` slot that fit this service
+    ask: list[str] = Field(min_length=1)            # further question slots, in order
+    must_have: list["Requirement"] = Field(min_length=1)
+    materials: str                      # which group of materials to share
+    group: str | None = None            # variants of one service, chosen by `when`
+    when: dict[str, list[str | bool]] = {}
     priority: str | None = None
     note: str | None = None
+    facts: dict[str, str] = {}     # approved answers for this programme, by question topic
 
 
 class GermanCourse(_Strict):
@@ -59,6 +93,7 @@ class GermanCourse(_Strict):
 
 class Knowledge(_Strict):
     german_course: GermanCourse
+    ausbildung: str | None = None
     french_course: str | None = None
     next_batch_dates: str | None = None
     other_programme_fees: str | None = None
@@ -90,6 +125,7 @@ class Handover(_Strict):
     immediately_when: list[str] = Field(min_length=1)
     summary_fields: list[str] = Field(min_length=1)
     tell_lead: str
+    paused_reply: str | None = None     # said once to a lead who writes after a handover; then silence
 
 
 class FollowUp(_Strict):
@@ -110,6 +146,12 @@ class EdtechConfig(_Strict):
     conversation_flow: list[str]
     common_questions: list[str]
     programmes: list[Programme] = Field(min_length=1)
+    slots: dict[str, Slot]
+    service_question: str
+    service_options: list[str] = []     # what 1, 2, 3... in service_question stand for
+    closing_questions: list[str] = Field(min_length=1)
+    groups: dict[str, Group] = {}
+    suggestions: dict[str, Suggestion] = {}
     knowledge: Knowledge
     materials: Materials
     results: dict[str, Rule]
@@ -127,13 +169,27 @@ class EdtechConfig(_Strict):
         ids = [p.id for p in self.programmes]
         if len(ids) != len(set(ids)):
             raise ValueError("programme ids must be unique")
+        topics = {t for p in self.programmes for t in p.facts} - set(TOPICS)
+        if topics:
+            raise ValueError(f"programme facts for unknown topic: {sorted(topics)}")
         contact = self.handover.human_contact
         if contact and contact.phone not in self.business.phones:
             raise ValueError("handover.human_contact.phone must be one of the business phones")
         if set(self.results) != set(RESULTS):
             raise ValueError(f"results must be exactly {RESULTS}")
-        unknown = set(self.materials.items) - {"nurse", "physiotherapist", "dentist", "civil_engineer", "study",
-                                               "vocational_dual", "job_search_visa", "language_course"}
+        unknown = set(self.materials.items) - {p.materials for p in self.programmes}
         if unknown:
             raise ValueError(f"materials for unknown programme group: {sorted(unknown)}")
+        used = {*self.closing_questions, "education", "accept_suggestion"}
+        for p in self.programmes:
+            used |= {*p.ask, *(r.slot for r in p.must_have), *p.when, *([p.education] if p.education else [])}
+        if used - set(self.slots):
+            raise ValueError(f"questions without a slot definition: {sorted(used - set(self.slots))}")
+        services = set(ids) | {p.group for p in self.programmes if p.group}
+        wrong = set(self.service_options) - services - set(self.groups) - {"other", "unsure"}
+        if wrong:
+            raise ValueError(f"service_options for unknown services: {sorted(wrong)}")
+        offered = {s for x in self.suggestions.values() for s in x.services}
+        if offered - services:
+            raise ValueError(f"suggestions for unknown services: {sorted(offered - services)}")
         return self

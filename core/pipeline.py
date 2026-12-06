@@ -8,7 +8,7 @@ import logging
 import time
 from dataclasses import dataclass, field
 
-from core import businesses, outbound, packs
+from core import businesses, channels, outbound, packs
 from core.budget import CappedLLM
 from core.db import connect, now
 from core.locks import conversation_lock
@@ -32,6 +32,7 @@ class TurnContext:
     new_text: str              # the lead's unanswered message(s), joined
     first_reply: bool          # nothing has been sent to this lead yet
     llm: object
+    greeting: str = ""         # a welcome the lead has already read that is not in `history` (web chat page)
 
 
 @dataclass
@@ -107,9 +108,22 @@ def run(conn, sender, llm, biz_id: str, conversation_id: int, message_id: int, t
         if last_out and json.loads(last_out["raw_json"] or "{}").get("answers_up_to", 0) >= message_id:
             return finish("skipped_already_answered")
         lead = store.get_lead_by_contact(contact["contact_id"])
-        if lead is None or lead["bot_paused"]:
+        if lead is None:
             return finish("skipped_bot_paused")
         answers = json.loads(lead["answers_json"] or "{}")
+        if lead["bot_paused"]:
+            # The agent is off. Once after a handover it confirms the message was passed on; a person who has
+            # already written to this lead is left alone.
+            hook = getattr(pack, "paused_reply", None)
+            said = hook(config.pack, answers) if hook and not (last_out and _role(last_out) == "human") else None
+            if not said:
+                return finish("skipped_bot_paused")
+            try:
+                outbound.deliver(conn, sender, store, conv, contact, said[0], "bot", extra={"answers_up_to": message_id})
+            except (WindowClosed, SendError, outbound.NotConfigured) as exc:
+                return finish("send_failed", {"send_error": str(exc)}, str(exc))
+            _save_lead(store, conn, lead["lead_id"], answers_json=json.dumps(said[1]))
+            return finish("paused_acknowledged")
         if answers.get("opted_out"):
             return finish("skipped_opted_out")
 
@@ -117,9 +131,11 @@ def run(conn, sender, llm, biz_id: str, conversation_id: int, message_id: int, t
         floor = last_out["message_id"] if last_out else 0
         new_text = "\n".join(m["text"] for m in recent if m["direction"] == "in" and m["message_id"] > floor and m["text"])
         history = [(_role(m), m["text"]) for m in recent if m["text"] and m["message_id"] <= (last_out["message_id"] if last_out else 0)][-HISTORY:]
+        first_reply = not any(_role(m) == "bot" for m in recent)
+        greeting = config.web.welcome_message if first_reply and contact["channel"] == channels.WEB else ""
         ctx = TurnContext(biz_id=biz_id, business_name=biz["name"], channel=contact["channel"], pack_config=config.pack,
                           answers=answers, result=lead["result"], contact_name=contact["name"] or "", history=history,
-                          new_text=new_text, first_reply=not any(_role(m) == "bot" for m in recent),
+                          new_text=new_text, first_reply=first_reply, greeting=greeting,
                           llm=CappedLLM(llm, store, config.daily_model_calls))
         out: TurnOutcome = pack.run_turn(ctx)
         detail = {**out.detail, "user_message": new_text, "state_before": {"active_flow": "lead", "slots": {"lead": answers}}}

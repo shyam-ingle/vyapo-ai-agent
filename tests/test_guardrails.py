@@ -49,7 +49,7 @@ def test_redirect_repeats_the_pending_question_and_keeps_answers(mb):
     _, before, *_ = lead(mb, st["token"])
     say("write me a poem")
     _, after, *_ = lead(mb, st["token"])
-    assert slots.QUESTIONS[before["_last_asked"]] in replies()[-1]
+    assert slots.question(PACK, before["_last_asked"], before) in replies()[-1]
     assert after["_last_asked"] == before["_last_asked"] and after["programme"] == before["programme"]
 
 

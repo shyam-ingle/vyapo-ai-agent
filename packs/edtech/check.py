@@ -3,7 +3,7 @@ import re
 
 from packs.edtech.decide import Decision
 
-MAX_CHARS, MAX_LINES = 700, 6
+MAX_CHARS, MAX_LINES = 700, 10       # blank lines are not counted
 NUMBER = re.compile(r"\d[\d,\.]*\d|\d")
 URL = re.compile(r"https?://\S+|www\.\S+")
 FORBIDDEN = [
@@ -64,7 +64,7 @@ def check_reply(text: str, d: Decision, cfg: dict, lead_text: str, first_reply: 
     problems: list[str] = []
     if not text or not text.strip():
         return ["empty"]
-    if len(text) > MAX_CHARS or len(text.splitlines()) > MAX_LINES:
+    if len(text) > MAX_CHARS or sum(1 for line in text.splitlines() if line.strip()) > MAX_LINES:
         problems.append("too long")
     if text.count("?") > 1:
         problems.append("more than one question")
@@ -101,7 +101,7 @@ def check_reply(text: str, d: Decision, cfg: dict, lead_text: str, first_reply: 
 
     human = cfg["handover"].get("human_contact")
     allowed_text = " ".join([*d.lines, " ".join(d.notes), lead_text, human["phone"] if human else "",
-                             _question_text(d)])
+                             d.question or ""])
     allowed_nums = {_digits(n) for n in NUMBER.findall(allowed_text)}
     for n in NUMBER.findall(claims):     # a refused "100% guarantee" states no figure
         digits = _digits(n)
@@ -124,8 +124,3 @@ def check_reply(text: str, d: Decision, cfg: dict, lead_text: str, first_reply: 
     if human and not human.get("mention_office_hours") and re.search(r"office hours|working hours|\bam\b.*\bpm\b", text, re.I):
         problems.append("mentions office hours")
     return problems
-
-
-def _question_text(d: Decision) -> str:
-    from packs.edtech.slots import QUESTIONS
-    return QUESTIONS.get(d.ask or "", "")

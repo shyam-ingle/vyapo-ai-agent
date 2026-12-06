@@ -1,84 +1,24 @@
-"""What the agent asks about nursing and physiotherapy, and when a lead meets the must-haves.
+"""Reading the business's services, questions and rules from its config. Nothing here is specific to one business."""
 
-This slice covers nurse_b2, nurse_training and physiotherapist. Other programmes go to a person until
-their slice is built. Programme ids match the ones in the business's `pack.programmes`.
-"""
-from dataclasses import dataclass
-
-NURSE_B2, NURSE_TRAINING, PHYSIO = "nurse_b2", "nurse_training", "physiotherapist"
-NURSE_UNSURE = "nurse"          # a nurse who has not said whether they hold a B2 certificate
-SLICE = (NURSE_B2, NURSE_TRAINING, PHYSIO)
-NURSE_PROGRAMMES = (NURSE_B2, NURSE_TRAINING, NURSE_UNSURE)
-MATERIAL_GROUP = {NURSE_B2: "nurse", NURSE_TRAINING: "nurse", PHYSIO: "physiotherapist"}
+OTHER = "other"        # a service we do not list
+UNSURE = "unsure"      # no service chosen yet: advise from their education
+SUGGESTION = "accept_suggestion"
+NURSE_PROGRAMMES = ("nurse", "nurse_b2", "nurse_training")    # the only ones the salary figure in `knowledge` is for
 
 
-@dataclass(frozen=True)
-class Slot:
-    key: str
-    kind: str                    # bool | enum | text | number
-    values: tuple = ()
-
-
-SLOTS = {s.key: s for s in (
-    Slot("consent", "bool"), Slot("name", "text"), Slot("city", "text"),
-    Slot("german_b2_certificate", "bool"),
-    Slot("nursing_qualification", "enum", ("GNM", "BSc", "PostBSc", "other", "none")),
-    Slot("nursing_status", "enum", ("passed", "final_year", "not_yet")),
-    Slot("nursing_registration", "bool"), Slot("exam_body", "text"),
-    Slot("experience_years", "number"), Slot("passport", "bool"),
-    Slot("german_level", "enum", ("none", "A1", "A2", "B1", "B2", "C1")),
-    Slot("willing_to_learn_to_b2", "bool"), Slot("hours_per_week", "number"),
-    Slot("physio_degree", "enum", ("BPT", "MPT", "other", "none")),
-    Slot("degree_status", "enum", ("passed", "final_year", "not_yet")),
-    Slot("willing_to_learn_german", "bool"),
-    Slot("start_timeline", "enum", ("within_6_months", "later", "unsure")),
-    Slot("agrees_to_call", "bool"), Slot("preferred_call_time", "text"),
-)}
-
-# Asked in this order, one at a time, skipping what is already known.
-PROGRAMME_SLOTS = {
-    NURSE_B2: ("nursing_qualification", "nursing_registration", "exam_body", "experience_years", "passport"),
-    NURSE_TRAINING: ("nursing_qualification", "nursing_status", "german_level", "hours_per_week", "willing_to_learn_to_b2"),
-    PHYSIO: ("physio_degree", "degree_status", "german_level", "willing_to_learn_german", "experience_years", "passport"),
-}
-TAIL = ("city", "start_timeline", "agrees_to_call", "preferred_call_time")
-
-QUESTIONS = {
-    "german_b2_certificate": "Do you already have a German B2 certificate?",
-    "consent": "Is it okay if our counsellor contacts you about this?",
-    "name": "May I know your full name?",
-    "city": "Which city are you in right now?",
-    "nursing_qualification": "What is your nursing qualification: GNM, B.Sc Nursing or Post-B.Sc?",
-    "nursing_status": "Have you passed it, or are you in the final year?",
-    "nursing_registration": "Do you have your nursing registration?",
-    "exam_body": "Which body issued your B2 certificate (for example Goethe or TELC)?",
-    "experience_years": "How many years of work experience do you have?",
-    "passport": "Do you have a valid passport?",
-    "german_level": "What is your current German level, if any?",
-    "willing_to_learn_to_b2": "Are you willing to learn German up to B2?",
-    "hours_per_week": "How many hours a week can you give to study?",
-    "physio_degree": "Is your degree BPT or MPT?",
-    "degree_status": "Have you passed it, or are you in the final year?",
-    "willing_to_learn_german": "Are you willing to learn German?",
-    "start_timeline": "When would you like to start: within 6 months, or later?",
-    "agrees_to_call": "Would you like a call from our counsellor to go through the next steps?",
-    "preferred_call_time": "What is the best time for a call?",
-}
-
-
-def normalise(key: str, raw):
+def normalise(cfg: dict, key: str, raw):
     """A value the model gave, turned into what we store. None means it is not usable."""
-    slot = SLOTS.get(key)
+    slot = cfg["slots"].get(key)
     if slot is None or raw is None or raw == "":
         return None
-    if slot.kind == "bool":
+    if slot["kind"] == "bool":
         if isinstance(raw, bool):
             return raw
         return {"yes": True, "true": True, "no": False, "false": False}.get(str(raw).strip().lower())
-    if slot.kind == "enum":
+    if slot["kind"] == "enum":
         squash = lambda v: str(v).strip().lower().replace(" ", "").replace(".", "").replace("-", "").replace("_", "")
-        return {squash(v): v for v in slot.values}.get(squash(raw))
-    if slot.kind == "number":
+        return {squash(v): v for v in slot["values"]}.get(squash(raw))
+    if slot["kind"] == "number":
         try:
             n = float(str(raw).strip().split()[0])
         except (ValueError, IndexError):
@@ -90,36 +30,74 @@ def normalise(key: str, raw):
     return text or None
 
 
-def resolve_programme(claimed: str | None, answers: dict) -> str | None:
-    """The programme id after the lead's latest words. A nurse's B2 certificate decides between the two nurse ones."""
+def implied(cfg: dict, given: dict) -> dict:
+    """The answers plus what they settle, e.g. a BPT degree also settles the highest education."""
+    out = dict(given)
+    for key, value in given.items():
+        marker = str(value).lower() if isinstance(value, bool) else value
+        for k, v in cfg["slots"].get(key, {}).get("implies", {}).get(marker, {}).items():
+            out.setdefault(k, v)
+    return out
+
+
+def menu_choice(cfg: dict, answers: dict, text: str) -> str | None:
+    """A bare number picked from the service list. Only while no service is chosen, so numbers
+    that answer a later question are left alone. The web welcome shows the list before any turn."""
+    if answers.get("programme") or answers.get("_last_asked") not in (None, "service"):
+        return None
+    number = text.strip().rstrip(").")
+    options = cfg.get("service_options") or []
+    if number.isascii() and number.isdigit() and 1 <= int(number) <= len(options):
+        return options[int(number) - 1]
+    return None
+
+
+def members(cfg: dict, group: str) -> list[dict]:
+    return [p for p in cfg["programmes"] if p.get("group") == group]
+
+
+def definition(cfg: dict, programme: str | None) -> dict | None:
+    """The service's rules. A group of variants (the two nursing routes) shares its questions."""
+    for p in cfg["programmes"]:
+        if p["id"] == programme:
+            return p
+    found = members(cfg, programme) if programme else []
+    return found[0] if found else None
+
+
+def label(cfg: dict, programme: str) -> str:
+    group = cfg.get("groups", {}).get(programme)
+    if group:
+        return group["label"]
+    p = definition(cfg, programme) or {}
+    return p.get("label") or p.get("name") or programme
+
+
+def resolve_programme(cfg: dict, claimed: str | None, answers: dict) -> str | None:
+    """The service after the lead's latest words. Within a group, the answers pick the variant."""
     current = answers.get("programme")
     if claimed in (None, "unknown"):
         claimed = current
-    if claimed in NURSE_PROGRAMMES:
-        b2 = answers.get("german_b2_certificate")
-        return NURSE_B2 if b2 is True else NURSE_TRAINING if b2 is False else NURSE_UNSURE
-    return claimed
+    p = definition(cfg, claimed)
+    group = p.get("group") if p else None
+    if not group:
+        return claimed
+    if current and (definition(cfg, current) or {}).get("group") == group and claimed == group:
+        claimed = current
+    for variant in members(cfg, group):
+        if any(answers.get(k) in values for k, values in variant.get("when", {}).items() if k in answers):
+            return variant["id"]
+    return group
 
 
-def _in(value, allowed) -> bool | None:
-    return None if value is None else value in allowed
-
-
-def musthaves(programme: str, a: dict) -> tuple[str, list[str]]:
+def qualifies(cfg: dict, programme: str, a: dict) -> tuple[str, list[str]]:
     """met, not_met or unknown, and the reasons a must-have is missing or failed."""
-    checks: list[tuple[str, bool | None]] = []
-    if programme == NURSE_B2:
-        checks = [("nursing qualification", _in(a.get("nursing_qualification"), ("GNM", "BSc", "PostBSc"))),
-                  ("B2 certificate", a.get("german_b2_certificate"))]
-    elif programme == NURSE_TRAINING:
-        q, st = a.get("nursing_qualification"), a.get("nursing_status")
-        checks = [("nursing qualification", _in(q, ("GNM", "BSc", "PostBSc"))),
-                  ("passed or final year", _in(st, ("passed", "final_year"))),
-                  ("willing to learn up to B2", a.get("willing_to_learn_to_b2"))]
-    elif programme == PHYSIO:
-        checks = [("physiotherapy degree", _in(a.get("physio_degree"), ("BPT", "MPT"))),
-                  ("passed or final year", _in(a.get("degree_status"), ("passed", "final_year"))),
-                  ("willing to learn German", a.get("willing_to_learn_german"))]
+    p = definition(cfg, programme)
+    checks = [(r["label"], None if a.get(r["slot"]) is None else a[r["slot"]] in r["any_of"]) for r in p["must_have"]]
+    own = p.get("education")
+    # "other" or "none" to the service's own education question is a no, even before we know their highest education
+    if p.get("accepts") and a.get("education") is None and own and own != "education" and a.get(own) is not None:
+        checks.append(("education", False))
     failed = [n for n, ok in checks if ok is False]
     if failed:
         return "not_met", failed
@@ -127,19 +105,50 @@ def musthaves(programme: str, a: dict) -> tuple[str, list[str]]:
     return ("unknown", unknown) if unknown else ("met", [])
 
 
-def next_slot(programme: str, a: dict, contact_has_name: bool) -> str | None:
-    """The next question to ask, or None when everything is known."""
-    if programme == NURSE_UNSURE:
-        return "german_b2_certificate" if a.get("german_b2_certificate") is None else None
-    order = ["consent"]
-    if not contact_has_name:
-        order.append("name")
-    order += list(PROGRAMME_SLOTS.get(programme, ())) + list(TAIL)
-    for key in order:
-        if key == "exam_body" and a.get("german_b2_certificate") is not True:
+def education_slot(cfg: dict, programme: str, a: dict) -> str | None:
+    """The education question still to be asked for this service, or None."""
+    p = definition(cfg, programme)
+    if p.get("accepts") and a.get("education") is None:
+        return p.get("education") or "education"
+    return None
+
+
+def next_slot(cfg: dict, keys: list[str], a: dict, contact_has_name: bool) -> str | None:
+    """The first of these questions still to be asked, or None."""
+    for key in keys:
+        if key == "name" and contact_has_name:
             continue
         if key == "preferred_call_time" and a.get("agrees_to_call") is not True:
             continue
         if a.get(key) is None:
             return key
     return None
+
+
+def suggestions(cfg: dict, programme: str, a: dict) -> tuple[list[str], str]:
+    """Other services that fit the lead's education, and any approved wording to go with them."""
+    entry = cfg["suggestions"].get(a.get("education"), {})
+    group = (definition(cfg, programme) or {}).get("group") or programme
+    done = set(a.get("_rejected", [])) | {programme, group}
+    return [s for s in entry.get("services", []) if s not in done], (entry.get("say") or "")
+
+
+def question(cfg: dict, key: str | None, a: dict) -> str | None:
+    """The words of a question, by what was asked."""
+    if not key:
+        return None
+    if key == "service":
+        return cfg["service_question"]
+    if key in cfg.get("groups", {}):
+        return cfg["groups"][key].get("ask")
+    if key == SUGGESTION:
+        names = [label(cfg, s) for s in a.get("_suggested", [])]
+        if len(names) == 1:
+            return f"Would you like to know more about {names[0]}?"
+        return f"Which would you like to know about: {' or '.join(names)}?" if names else None
+    if key == "education":
+        p = definition(cfg, a.get("programme"))
+        if p and p.get("education") == "education" and a.get("education") is None:
+            return p.get("education_question") or cfg["slots"][key]["ask"]
+    slot = cfg["slots"].get(key)
+    return slot["ask"] if slot else None

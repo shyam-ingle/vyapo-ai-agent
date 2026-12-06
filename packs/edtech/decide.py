@@ -11,7 +11,8 @@ MAX_REDIRECTS = 2      # off-topic messages in a row that are redirected before 
 @dataclass
 class Decision:
     step: str                        # what this reply is for (see texts.STEP_FALLBACK)
-    ask: str | None = None           # slot key of the one question to ask
+    ask: str | None = None           # key of the one question to ask
+    question: str | None = None      # its words
     lines: list = field(default_factory=list)     # statements the reply may make (approved wording)
     notes: list = field(default_factory=list)     # guidance for the writer only
     share_human: bool = False
@@ -23,8 +24,21 @@ class Decision:
     silent: bool = False
 
 
-def _topic_lines(topic: str | None, cfg: dict) -> tuple[list, list, bool]:
+def _facts(programme: str | None, cfg: dict) -> dict:
+    return next((p.get("facts", {}) for p in cfg["programmes"] if p["id"] == programme), {})
+
+
+def _topic_lines(topic: str | None, cfg: dict, programme: str | None = None) -> tuple[list, list, bool]:
     """Approved statements for a question. The flag says the question could not be answered."""
+    fact = _facts(programme, cfg).get(topic)
+    if fact:
+        notes = ["Add no detail beyond these statements."]
+        if topic == "salary":
+            notes.append("Do not state any salary figure.")
+        if topic == "eligibility":
+            return [fact, "Our counsellor will confirm eligibility and recognition for your case."], \
+                   [*notes, "Do not say whether they are eligible."], False
+        return [fact], notes, False
     k, unconfirmed = cfg["knowledge"], set(cfg.get("unconfirmed", []))
     gc = k["german_course"]
     if topic == "fees":
@@ -43,10 +57,14 @@ def _topic_lines(topic: str | None, cfg: dict) -> tuple[list, list, bool]:
     if topic == "blocked_account":
         return [k["student_blocked_account"]], [], False
     if topic == "salary":
-        if "knowledge.nurse_salary_gross_per_month" in unconfirmed or not k.get("nurse_salary_gross_per_month"):
+        # The only figure we have is for nurses; nobody else is given it.
+        if programme not in S.NURSE_PROGRAMMES or "knowledge.nurse_salary_gross_per_month" in unconfirmed \
+                or not k.get("nurse_salary_gross_per_month"):
             return ["Salary details will be confirmed by our counsellor. Any figure is gross and not guaranteed."], \
                    ["Do not state any salary figure."], False
         return [f"Salary: {k['nurse_salary_gross_per_month']}. Figures are gross and not guaranteed."], [], False
+    if topic == "ausbildung" and k.get("ausbildung"):
+        return [k["ausbildung"]], ["Add no detail beyond these statements."], False
     if topic == "about":
         b = cfg["business"]
         points = [p for i, p in enumerate(b["trust_points"]) if f"business.trust_points[{i}]" not in unconfirmed]
@@ -60,13 +78,21 @@ def _topic_lines(topic: str | None, cfg: dict) -> tuple[list, list, bool]:
     if topic == "eligibility":
         return ["Our counsellor will confirm eligibility and recognition for your case."], \
                ["Do not say whether they are eligible."], False
-    if topic == "other":
-        return [], [], True
+    if topic in ("other", "webinar", "jobs", "visa", "german_requirement", "benefits", "ausbildung"):
+        return [], [], True                       # no approved answer for this programme
     return [], [], False
 
 
+def _add_note(a: dict, note: str) -> None:
+    """Something the counsellor has to follow up, recorded once."""
+    have = a.get("open_questions", "")
+    if note not in have:
+        a["open_questions"] = f"{have}; {note}" if have else note
+
+
 def _material(programme: str, cfg: dict) -> tuple[list, list, str]:
-    items = cfg["materials"]["items"].get(S.MATERIAL_GROUP.get(programme, ""), {})
+    group = (S.definition(cfg, programme) or {}).get("materials", "")
+    items = cfg["materials"]["items"].get(group, {})
     given = {k: v for k, v in items.items() if v and not k.endswith("_date")}
     if given:
         return [f"{k.replace('_', ' ').capitalize()}: {v}" for k, v in given.items()], list(given.values()), \
@@ -76,9 +102,17 @@ def _material(programme: str, cfg: dict) -> tuple[list, list, str]:
 
 def decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
            has_bot_reply: bool, result: str) -> Decision:
+    d = _decide(cfg, answers, u, contact_has_name, has_bot_reply, result)
+    d.question = S.question(cfg, d.ask, d.answers)
+    return d
+
+
+def _decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
+            has_bot_reply: bool, result: str) -> Decision:
     human = cfg["handover"].get("human_contact")
     a = dict(answers)
-    a.update(u.slots)
+    a.update(S.implied(cfg, u.slots))
+    accepted = a.pop(S.SUGGESTION, None)        # only ever about the latest suggestion
     d = Decision(step="ask", answers=a, result=result)
 
     if u.failed:
@@ -98,7 +132,7 @@ def decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
             pending = answers.get("_last_asked")
             blocked = answers.get("minor") or answers.get("consent") is False
             d.step, d.why = "off_topic", "off topic or an attempt to steer the agent"
-            d.ask = pending if pending in S.QUESTIONS and not blocked else None
+            d.ask = pending if S.question(cfg, pending, answers) and not blocked else None
             d.answers = {**answers, "_off_topic": count}
             return d
     else:
@@ -115,8 +149,15 @@ def decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
         d.result = "in_progress"
         a.pop("result_reason", None)
 
-    topic_lines, topic_notes, cannot_answer = _topic_lines(u.topic, cfg)
+    asked_about = S.resolve_programme(cfg, u.programme, a)
+    topic_lines, topic_notes, cannot_answer = _topic_lines(u.topic, cfg, asked_about)
     d.lines, d.notes = topic_lines, topic_notes
+    if u.topic == "webinar" and not cannot_answer:
+        m_lines, m_urls, _ = _material(asked_about, cfg)
+        d.lines += m_lines or ["Our team will send you the registration link."]
+        d.allowed_urls += m_urls
+        if not m_lines:
+            _add_note(a, "wants the webinar registration link")
     if cannot_answer:
         a["open_questions"] = (a.get("open_questions", "") + "; " if a.get("open_questions") else "") + "question the agent could not answer"
         d.share_human = bool(human)
@@ -124,7 +165,7 @@ def decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
     if u.escalate:
         a["handover_reason"] = u.escalate.replace("_", " ")
         d.step, d.pause, d.share_human, d.why = "handover", True, bool(human), f"escalate: {u.escalate}"
-        d.result = _result_for(a, result)
+        d.result = _result_for(cfg, a, result)
         return d
 
     if u.under_18 or a.get("minor"):
@@ -135,54 +176,86 @@ def decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
             a["minor"], d.step, d.why = True, "minor_guardian", "under 18"
         return d
 
-    programme = S.resolve_programme(u.programme, a)
-    if u.programme == "other" or (programme and programme not in (*S.SLICE, S.NURSE_UNSURE)):
-        a["programme"] = programme if programme and programme != "other" else "other"
-        a["handover_reason"] = "programme the agent does not handle yet"
-        d.step, d.pause, d.share_human, d.why = "out_of_slice", True, bool(human), "other programme"
+    claimed = u.programme
+    offered = a.get("_suggested") or []
+    if offered:
+        if claimed in (None, a.get("programme")):     # no service named: a yes takes the only one offered
+            claimed = offered[0] if accepted is True and len(offered) == 1 else None
+        if claimed:                                   # moved to another service
+            a.pop("_suggested")
+            a["programme"] = claimed
+        elif accepted is False:
+            a.pop("_suggested")
+            return _team_follow_up(d, a, human, "did not want the suggested service")
+
+    programme = S.resolve_programme(cfg, claimed, a)
+    groups = cfg.get("groups", {})
+    if programme and programme != S.UNSURE and programme not in groups and S.definition(cfg, programme) is None:
+        a["programme"] = programme
+        a["handover_reason"] = "asked for a service that is not listed"
+        d.step, d.pause, d.share_human, d.why = "out_of_slice", True, bool(human), "other service"
         return d
     if programme:
         a["programme"] = programme
+    before = answers.get("programme")
+    if before and programme and _family(cfg, before) != _family(cfg, programme):
+        for key in ("_suggested", "material_sent", "result_reason", "team_follow_up"):
+            a.pop(key, None)                          # these belonged to the previous service
 
     if programme is None:
         if u.unclear and has_bot_reply:
             d.step, d.share_human, d.why = "human_number", bool(human), "unclear twice"
         else:
-            d.step, d.ask, d.why = "ask_programme", None, "programme unknown"
+            d.step, d.ask, d.why = "ask_programme", "service", "service unknown"
         return d
-    if u.unclear and not u.topic:
+    if programme != S.UNSURE and S.definition(cfg, programme) is None:   # a family of services, e.g. study: ask which one
+        d.step, d.ask, d.why = "ask", programme, "which kind of " + programme
+        return d
+    if u.unclear and not u.topic and u.programme != S.UNSURE:
         d.step, d.share_human, d.why = "human_number", bool(human), "unclear"
         return d
 
-    if a.get("consent") is False:
+    if a.get("consent") is False or a.get("agrees_to_call") is False:
         d.step, d.why = "consent_declined", "no consent to be contacted"
-        d.result = _result_for(a, result)
+        d.result = _result_for(cfg, a, result)
         return d
 
-    verdict, reasons = S.musthaves(programme, a) if programme != S.NURSE_UNSURE else ("unknown", [])
-    if verdict == "not_met":
-        a["result_reason"] = "must-have not met: " + ", ".join(reasons)
-        d.step, d.share_human, d.result, d.why = "not_met", bool(human), "in_progress", a["result_reason"]
-        return d
-    if verdict == "met":
-        d.result = "qualified"
-        a["result_reason"] = "meets the must-haves for " + programme
-        if not a.get("material_sent"):
-            m_lines, m_urls, a["material_sent"] = _material(programme, cfg)
-            d.lines += m_lines
-            d.allowed_urls += m_urls
-            if not m_lines:
-                d.lines.append("Our team will send the brochure.")
-    else:
+    if programme == S.UNSURE:
         d.result = "in_progress"
-        a["result_reason"] = "waiting for: " + ", ".join(reasons) if reasons else a.get("result_reason", "")
+        return _advise(cfg, d, a, human, programme, "not sure which service")
+
+    verdict, reasons = S.qualifies(cfg, programme, a)
+    if verdict == "not_met":
+        d.result = "in_progress"
+        a["result_reason"] = "must-have not met: " + ", ".join(reasons)
+        return _advise(cfg, d, a, human, programme, a["result_reason"])
+
+    d.result = "qualified" if verdict == "met" else "in_progress"
+    a["result_reason"] = ("meets the must-haves for " + programme) if verdict == "met" else "waiting for: " + ", ".join(reasons)
+
+    p = S.definition(cfg, programme)
+    nxt = S.education_slot(cfg, programme, a) or S.next_slot(cfg, p["ask"], a, contact_has_name)
+    if nxt:
+        d.step, d.ask, d.why = "ask", nxt, f"next question: {nxt}"
+        return d
+
+    # The service's questions are done: share the material, then the contact details.
+    if d.result == "qualified" and not a.get("material_sent"):
+        m_lines, m_urls, a["material_sent"] = _material(programme, cfg)
+        webinar = _facts(programme, cfg).get("webinar")
+        if not m_lines:
+            m_lines = ["Our team will send you the registration link." if webinar else "Our team will send the brochure."]
+        if webinar:
+            m_lines = [webinar, *m_lines]
+        d.lines += [line for line in m_lines if line not in d.lines]
+        d.allowed_urls += m_urls
 
     if d.result == "qualified" and a.get("start_timeline") == "within_6_months" and a.get("agrees_to_call") is True:
         a["handover_reason"] = "qualified, wants to start within 6 months and agreed to a call"
         d.step, d.pause, d.why = "handover", True, a["handover_reason"]
         return d
 
-    nxt = S.next_slot(programme, a, contact_has_name or bool(a.get("name")))
+    nxt = S.next_slot(cfg, cfg["closing_questions"], a, contact_has_name or bool(a.get("name")))
     if nxt:
         d.step, d.ask, d.why = "ask", nxt, f"next question: {nxt}"
     else:
@@ -190,8 +263,39 @@ def decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
     return d
 
 
-def _result_for(a: dict, current: str) -> str:
+def _advise(cfg: dict, d: Decision, a: dict, human, programme: str, why: str) -> Decision:
+    """Suggest services from their education; if none fits, pass them to the team."""
+    if a.get("team_follow_up"):                       # already passed to the team: just answer
+        return _team_follow_up(d, a, human, a["team_follow_up"])
+    if a.get("education") is None:
+        d.step, d.ask, d.why = "ask", "education", "need their education to suggest a service"
+        return d
+    options, say = S.suggestions(cfg, programme, a)
+    if not options:
+        return _team_follow_up(d, a, human, "no service fits their education")
+    a["_suggested"], a["_rejected"] = options, [*a.get("_rejected", []), programme]
+    names = " or ".join(S.label(cfg, s) for s in options)
+    d.lines.append(say or f"Based on your education, {names} could suit you.")
+    d.step, d.ask, d.why = "suggest", S.SUGGESTION, why
+    return d
+
+
+def _family(cfg: dict, programme: str) -> str:
+    return (S.definition(cfg, programme) or {}).get("group") or programme
+
+
+def _team_follow_up(d: Decision, a: dict, human, why: str) -> Decision:
+    """Nothing fits. The bot keeps answering; the lead is noted for the team."""
+    first = not a.get("team_follow_up")
+    a["team_follow_up"] = why
+    _add_note(a, "contact with the best options")
+    d.result, d.why = "in_progress", why
+    d.step, d.share_human = ("not_met", bool(human)) if first or not d.lines else ("answer", d.share_human)
+    return d
+
+
+def _result_for(cfg: dict, a: dict, current: str) -> str:
     programme = a.get("programme")
-    if programme in S.SLICE and S.musthaves(programme, a)[0] == "met":
+    if S.definition(cfg, programme) and S.qualifies(cfg, programme, a)[0] == "met":
         return "qualified"
     return "in_progress" if current == "junk" else current

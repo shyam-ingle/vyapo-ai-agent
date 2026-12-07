@@ -96,7 +96,7 @@ Built from the client's config document into `config/businesses/mindbiz.json`, c
 | biz_id | Status |
 |---|---|
 | `tiv` | The Indian Voyage, travel pack. Config built from the owner's brief (2026-12-07). Phone number ID, WhatsApp secrets (`WA_APP_SECRET_TIV`, `WA_TOKEN_TIV`) and the Corbett/default sales number still missing. Not created in any database |
-| `mindbiz` | Config built from the client's document (see above). Still placeholder: phone number ID `PENDING_mindbiz` (needs the real Meta ID) and the WhatsApp secrets, which go in `.env` as `WA_APP_SECRET_MINDBIZ` and `WA_TOKEN_MINDBIZ`. Local SQLite only |
+| `mindbiz` | Config built from the client's document (see above). Phone number ID set in Supabase and local SQLite (2026-12-07). WhatsApp secrets are `WA_APP_SECRET_MINDBIZ` and `WA_TOKEN_MINDBIZ` in the environment. Next: the owner tests a real WhatsApp message on Render with Supabase; not yet done |
 
 ## Admin panel
 

@@ -4,8 +4,10 @@ Application code writes SQLite-style SQL (`?` placeholders, INSERT OR IGNORE, cu
 translates that for Postgres, so the data layer stays the same. Which backend is live is decided by USE_LOCAL_DB
 alone (false = Supabase), read once at startup; there is no switching while the app runs.
 """
+import atexit
 import re
 import sqlite3
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -104,48 +106,111 @@ class PgCursor:
         return iter(self._cur)
 
 
+# ── Postgres connection pool ────────────────────────────────────────
+# Opening a connection to Supabase costs several round trips and kilobytes, so connections are kept and reused.
+# A turn holds its connection while the model writes, so the pool must be larger than the number of turns that run
+# at once. Supabase's free session pooler allows about 15; this leaves room for the CLI and the dashboard.
+POOL_MIN, POOL_MAX = 1, 10
+_pools: dict = {}
+_pools_lock = threading.Lock()
+
+
+def _pool(url: str):
+    with _pools_lock:
+        if url not in _pools:
+            from psycopg_pool import ConnectionPool  # only needed when Supabase is used
+            _pools[url] = ConnectionPool(
+                url, min_size=POOL_MIN, max_size=POOL_MAX, timeout=10, open=True,
+                check=ConnectionPool.check_connection,      # replace a connection Supabase has dropped
+                # prepare_threshold=None: safe behind Supabase's transaction pooler as well as the session pooler.
+                kwargs={"row_factory": _row_factory, "connect_timeout": 10, "prepare_threshold": None})
+        return _pools[url]
+
+
+def close_pools() -> None:
+    with _pools_lock:
+        while _pools:
+            _pools.popitem()[1].close()
+
+
+atexit.register(close_pools)
+
+
 class PgConnection:
-    """The few sqlite3.Connection methods the app uses, on top of psycopg."""
+    """The few sqlite3.Connection methods the app uses, on a pooled psycopg connection.
+
+    `release()` hands the pooled connection back before a slow outside call (the model, WhatsApp). The next query
+    borrows one again by itself."""
     def __init__(self, url: str):
-        import psycopg  # only needed when Supabase is used
-        # prepare_threshold=None: safe behind Supabase's transaction pooler as well as the session pooler.
-        self._conn = psycopg.connect(url, row_factory=_row_factory, connect_timeout=10, prepare_threshold=None)
+        self.target = url
+        self._pool = _pool(url)
+        self._closed = False
+        self._conn = self._pool.getconn()
+
+    def _raw(self):
+        if self._closed:
+            raise RuntimeError("the database connection is closed")
+        if self._conn is None:
+            self._conn = self._pool.getconn()
+        return self._conn
 
     def execute(self, sql: str, params=()):
         sql, returning = translate(sql)
-        cur = self._conn.cursor()
+        cur = self._raw().cursor()
         cur.execute(sql, tuple(int(p) if isinstance(p, bool) else p for p in params))
         return PgCursor(cur, returning)
 
     def executescript(self, sql: str) -> None:
-        self._conn.cursor().execute(sql)  # no parameters: several statements are allowed
+        self._raw().cursor().execute(sql)  # no parameters: several statements are allowed
 
     def commit(self) -> None:
-        self._conn.commit()
+        if self._conn is not None:
+            self._conn.commit()
 
     def rollback(self) -> None:
-        self._conn.rollback()
+        if self._conn is not None:
+            self._conn.rollback()
+
+    def release(self) -> None:
+        """Call only when nothing is waiting to be committed: anything uncommitted is rolled back."""
+        conn, self._conn = self._conn, None
+        if conn is None:
+            return
+        try:
+            conn.rollback()
+        except Exception:  # noqa: BLE001  a broken connection: the pool throws it away
+            pass
+        self._pool.putconn(conn)
 
     def close(self) -> None:
-        self._conn.close()
+        self.release()
+        self._closed = True
 
     def __enter__(self):
         return self
 
     def __exit__(self, exc_type, exc, tb):
         # Like sqlite3: commit on success, roll back on error, and leave the connection open.
-        self._conn.rollback() if exc_type else self._conn.commit()
+        self.rollback() if exc_type else self.commit()
         return False
 
 
 # ── connect and migrate ─────────────────────────────────────────────
+class SqliteConnection(sqlite3.Connection):
+    target = ""       # which database this is, so caches never mix two of them
+
+    def release(self) -> None:
+        """Nothing to hand back: a local file connection is not shared. Same method as PgConnection."""
+
+
 def connect(target: str):
     """target is a SQLite file path, or a postgres:// URL."""
     if is_postgres(target):
         return PgConnection(target)
     # One connection serves one request, used by one thread at a time, but FastAPI may open it in a
     # different worker thread than the one that runs the endpoint.
-    conn = sqlite3.connect(target, timeout=10, check_same_thread=False)
+    conn = sqlite3.connect(target, timeout=10, check_same_thread=False, factory=SqliteConnection)
+    conn.target = str(target)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA journal_mode = WAL")

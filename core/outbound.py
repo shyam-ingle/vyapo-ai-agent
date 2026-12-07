@@ -32,6 +32,7 @@ def deliver(conn, sender, store, conv, contact, text: str, sent_by: str,
         pid = conn.execute("SELECT phone_number_id FROM businesses WHERE biz_id = ?", (store.biz_id,)).fetchone()[0]
         if not token or not pid:
             raise NotConfigured("WhatsApp access token or phone number ID is not set for this business")
+        conn.release()      # only reads so far; do not hold a pooled connection while Meta answers
         msg_id = sender.send_text(pid, token, contact["external_id"], text, reply_to)
     with conn:
         store.add_message(conv["conversation_id"], "out", msg_id, "text", text, {"sent_by": sent_by, **(extra or {})})

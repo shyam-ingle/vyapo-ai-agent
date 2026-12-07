@@ -103,14 +103,28 @@ def set_config(conn: sqlite3.Connection, biz_id: str, config: dict) -> int:
     return version
 
 
+# (database, biz_id) -> ((version, created_at), config). A saved version is never changed, so there is nothing to
+# clear: every read asks only for the newest version's number and reloads when it differs. A config row edited by
+# hand keeps its number and is not noticed until a restart; save a new version instead.
+_config_cache: dict = {}
+
+
 def get_config(conn: sqlite3.Connection, biz_id: str) -> tuple[int, BusinessConfig]:
-    row = conn.execute(
-        "SELECT version, config_json FROM business_configs WHERE biz_id = ? ORDER BY version DESC LIMIT 1",
-        (biz_id,),
+    head = conn.execute(
+        "SELECT version, created_at FROM business_configs WHERE biz_id = ? ORDER BY version DESC LIMIT 1", (biz_id,),
     ).fetchone()
-    if row is None:
+    if head is None:
         raise ValueError(f"Unknown business: {biz_id}")
-    return row["version"], BusinessConfig.model_validate(json.loads(row["config_json"]))
+    stamp = (head["version"], head["created_at"])
+    database = getattr(conn, "target", None)      # a connection of unknown origin is not cached
+    cached = _config_cache.get((database, biz_id)) if database else None
+    if cached is None or cached[0] != stamp:
+        row = conn.execute("SELECT config_json FROM business_configs WHERE biz_id = ? AND version = ?",
+                           (biz_id, stamp[0])).fetchone()
+        cached = (stamp, BusinessConfig.model_validate(json.loads(row["config_json"])))
+        if database:
+            _config_cache[(database, biz_id)] = cached
+    return stamp[0], cached[1].model_copy(deep=True)     # a copy, so no caller can change the cached one
 
 
 def find_by_phone_number_id(conn: sqlite3.Connection, phone_number_id: str) -> sqlite3.Row | None:

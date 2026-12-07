@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 
 **Stage:** Phase 1, the admin back end and the Phase 2 pipeline with the nursing and physiotherapy slice built (not yet committed, not yet tested with a real model). 109 tests pass.
 
@@ -13,7 +13,13 @@ Last updated: 2026-12-06
 - Business logins: the super admin creates them in the panel (More, "Create business login", for the business selected in the header) or with `POST /admin/businesses/{biz_id}/admins`; `GET` on the same path lists them. One shared `admin` login per business; the CLI `add-user --biz-id` still works. Not built: changing or resetting a business password.
 - Render: `render.yaml` sets `USE_LOCAL_DB=false` and takes `DATABASE_URL` from the dashboard.
 - Tests: translation, database choice, super admin and admin creation run on SQLite only. Not yet run against a real Postgres: needs the owner's go-ahead for a live run.
-- Free-tier usage (decided 2026-12-06): no changes now. Watch Supabase usage (database size, egress) for two weeks, to about 2026-12-20, then decide. Candidates, not approved: store audit payloads only for rejected webhooks, scheduled cleanup of `webhook_audit` and trace detail, a Postgres connection pool, slower panel polling. Limits to remember: 500 MB database (read-only when exceeded), 5 GB egress, pause after a week of inactivity (limits from memory, check Supabase pricing). The project is in Sydney; measure reply latency from the host.
+- Usage reduction built (approved 2026-12-07, an exception to the two-week wait below):
+  - Postgres connection pool in `core/db.py` (1 to 10 connections, `psycopg_pool`). Supabase's free session pooler allows about 15. A turn hands its connection back before waiting for an earlier turn, before each model call and before the WhatsApp send (`release()`), so many more than 10 replies can be in progress at once.
+  - Config cache in `core/businesses.py`: each read fetches only the newest version number and reloads on change, so nothing needs clearing. Never edit a config row by hand; save a new version.
+  - Checked read-only on Supabase. From the development laptop a pooled request took about 1.3 s against 2.7 s with a new connection; the rest is distance to Sydney.
+  - Open: a restart or deploy while a reply is being written loses that reply. Meta has already had its 200, and nothing retries. Possible fix, not built: answer unanswered messages at startup. Until then, avoid deploying at busy hours.
+  - Open: choose the Supabase region (Singapore, next to Render, while the project is nearly empty). Web chat polling is unchanged.
+- Free-tier usage (decided 2026-12-06): no other changes now. Watch Supabase usage (database size, egress) for two weeks, to about 2026-12-20, then decide. Candidates, not approved: store audit payloads only for rejected webhooks, scheduled cleanup of `webhook_audit` and trace detail, slower panel and web chat polling. Limits to remember: 500 MB database (read-only when exceeded), 5 GB egress, pause after a week of inactivity (limits from memory, check Supabase pricing). The project is in Sydney; measure reply latency from the host.
 - Open: the per-conversation lock is still in-process; use a Postgres advisory lock before running more than one instance.
 - Test setup now ignores `VYAPO_SEED_*` from `.env` (they created an extra business and broke 53 tests on a machine with those set).
 

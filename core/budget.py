@@ -10,6 +10,7 @@ class CappedLLM:
     def _take(self) -> None:
         if not self.store.take_model_call(self.cap):
             raise LLMError("daily model call limit reached")
+        self.store.conn.release()      # the count is committed; do not hold a pooled connection while the model works
 
     def json(self, system: str, user: str) -> dict:
         self._take()

@@ -68,18 +68,25 @@ def run_job(app, biz_id: str, conversation_id: int | None, message_id: int | Non
     llm = getattr(app.state, "llm", None)
     if llm is None or conversation_id is None or message_id is None or trace_id is None:
         return
-    conn = connect_for(app.state.settings)
+    conn = None
     try:
+        conn = connect_for(app.state.settings)
         run(conn, app.state.sender, llm, biz_id, conversation_id, message_id, trace_id)
     except Exception as exc:  # noqa: BLE001
         log.exception("pipeline failed for %s", biz_id)
         try:
+            if conn is None:
+                conn = connect_for(app.state.settings)
+            else:
+                conn.rollback()     # Postgres refuses further work in a failed transaction
+                conn.release()      # and the connection itself may be the thing that broke
             with conn:
                 BizStore(conn, biz_id).set_trace_result(trace_id, "error", {}, error=f"{type(exc).__name__}: {exc}")
         except Exception:  # noqa: BLE001
-            pass
+            log.exception("could not record the failed turn %s for %s", trace_id, biz_id)
     finally:
-        conn.close()
+        if conn is not None:
+            conn.close()
 
 
 def run(conn, sender, llm, biz_id: str, conversation_id: int, message_id: int, trace_id: int) -> str:
@@ -100,6 +107,7 @@ def run(conn, sender, llm, biz_id: str, conversation_id: int, message_id: int, t
     if not config.pack or not hasattr(pack, "run_turn"):
         return finish("skipped_no_agent")
 
+    conn.release()      # only reads so far; do not hold a pooled connection while waiting for an earlier turn
     with conversation_lock(biz_id, f"turn:{contact['channel']}:{contact['external_id']}"):
         last_in = store.last_message(conversation_id, "in")
         if last_in is None or last_in["message_id"] != message_id:

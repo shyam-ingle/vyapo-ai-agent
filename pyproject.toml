@@ -3,7 +3,7 @@ name = "vyapo"
 version = "0.1.0"
 description = "Vyapo: multi-tenant WhatsApp lead agent platform"
 requires-python = ">=3.11"
-dependencies = ["fastapi", "uvicorn", "pydantic>=2", "python-dotenv", "httpx", "psycopg[binary]>=3.2"]
+dependencies = ["fastapi", "uvicorn", "pydantic>=2", "python-dotenv", "httpx", "psycopg[binary,pool]>=3.2"]
 
 [project.optional-dependencies]
 dev = ["pytest"]

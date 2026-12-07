@@ -302,3 +302,12 @@ def test_a_lead_paused_by_a_person_is_not_acknowledged(mb):
     store.conn.commit()
     say("anyone there?")
     assert ACK not in replies()
+
+
+def test_one_unclear_message_asks_again_and_two_in_a_row_share_the_number(mb):
+    say, replies, st = web(mb, FakeLLM([{}, {"unclear": True}, {"unclear": True}]))
+    say("hello")
+    say("tell me info")
+    assert "98870" not in replies()[-1] and "?" in replies()[-1]
+    say("hmm")
+    assert "98870" in replies()[-1]

@@ -124,6 +124,11 @@ def _decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
         d.step, d.why = "opt_out", "asked to stop"
         return d
 
+    # A person's number is offered only after two unclear messages in a row; the first one is simply asked again.
+    unclear_run = a.pop("_unclear", 0) + 1 if u.unclear else 0
+    if unclear_run:
+        a["_unclear"] = unclear_run
+
     # Scope: a message that is only off topic gets a fixed redirect. Nothing it said is saved and nothing changes.
     has_content = u.slots or u.programme or u.escalate or u.under_18 or u.topic not in (None, "other")
     if u.off_topic and not has_content and u.junk in (None, "unrelated"):
@@ -203,7 +208,7 @@ def _decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
             a.pop(key, None)                          # these belonged to the previous service
 
     if programme is None:
-        if u.unclear and has_bot_reply:
+        if unclear_run >= 2:
             d.step, d.share_human, d.why = "human_number", bool(human), "unclear twice"
         else:
             d.step, d.ask, d.why = "ask_programme", "service", "service unknown"
@@ -211,7 +216,7 @@ def _decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
     if programme != S.UNSURE and S.definition(cfg, programme) is None:   # a family of services, e.g. study: ask which one
         d.step, d.ask, d.why = "ask", programme, "which kind of " + programme
         return d
-    if u.unclear and not u.topic and u.programme != S.UNSURE:
+    if unclear_run >= 2 and not u.topic and u.programme != S.UNSURE:
         d.step, d.share_human, d.why = "human_number", bool(human), "unclear"
         return d
 

@@ -4,6 +4,17 @@ Last updated: 2026-12-07
 
 **Stage:** Phase 1, the admin back end and the Phase 2 pipeline with the nursing and physiotherapy slice built (not yet committed, not yet tested with a real model). 109 tests pass.
 
+## Meta app ownership (2026-12-07)
+
+- Decided: one Meta app (`vyapo`) owned by Growth Panda serves all clients. Each client keeps their own WhatsApp account, number and billing, and shares the account with Growth Panda as a partner.
+- Done: the app moved from Mindbiz's portfolio (Eurocareer Info) to Growth Panda.
+- Working again (2026-12-07, 22:29 IST): inbound, panel reply and delivery reports for Mindbiz with the app under Growth Panda. The Growth Panda system user needs, for each client: the app, the client's WhatsApp account **and** the client's messaging account (without the last, sending fails with Meta error 10).
+- Open: confirm an AI reply with the panel's AI switch on; then Growth Panda business verification and App Review before onboarding another client.
+
+## Unclear messages (edtech pack, 2026-12-07)
+
+- Owner found the reply to "tell me info" robotic: the agent sent a phone number on the first unclear message. Now the first one is asked again; the number is shared after two unclear messages in a row. 308 tests pass with a fake model; wording not yet checked with the real model.
+
 ## Travel pack and The Indian Voyage (tiv) (2026-12-07, built, tested with a fake model only)
 
 - Owner's request: a second business, The Indian Voyage (`tiv`), a wildlife tour agency, under a new `travel` pack. This changes the "no second industry pack in version 1" line in ARCHITECTURE.md, now updated.

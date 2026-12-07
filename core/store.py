@@ -237,6 +237,29 @@ class BizStore:
         ).fetchall()
         return list(reversed(rows))
 
+    def unanswered(self, since: str, until: str, limit: int) -> list[sqlite3.Row]:
+        """Chats whose last message is the lead's, written between `since` and `until`, whose turn never finished or
+        failed. Turns that ended in silence on purpose (paused, opted out) are not listed."""
+        return self.conn.execute(
+            """
+            SELECT m.conversation_id, m.message_id, t.trace_id, t.timings_json
+            FROM messages m
+            JOIN turn_traces t ON t.biz_id = m.biz_id AND t.trace_id = (
+                SELECT MAX(trace_id) FROM turn_traces
+                WHERE biz_id = m.biz_id AND conversation_id = m.conversation_id AND status <> 'duplicate')
+            WHERE m.biz_id = ? AND m.direction = 'in' AND m.created_at >= ? AND m.created_at <= ?
+              AND m.message_id = (SELECT MAX(message_id) FROM messages
+                                  WHERE biz_id = m.biz_id AND conversation_id = m.conversation_id)
+              AND t.status IN ('stored', 'send_failed', 'error')
+            ORDER BY m.message_id LIMIT ?
+            """,
+            (self.biz_id, since, until, limit),
+        ).fetchall()
+
+    def set_trace_timings(self, trace_id: int, timings: dict) -> None:
+        self.conn.execute("UPDATE turn_traces SET timings_json = ? WHERE biz_id = ? AND trace_id = ?",
+                          (json.dumps(timings), self.biz_id, trace_id))
+
     def list_traces(self) -> list[sqlite3.Row]:
         return self.conn.execute(
             "SELECT * FROM turn_traces WHERE biz_id = ? ORDER BY trace_id", (self.biz_id,)

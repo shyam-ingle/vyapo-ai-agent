@@ -77,12 +77,12 @@ def test_status_callback_saves_no_message(client, conn):
     assert BizStore(conn, "alpha").list_conversations() == []
 
 
-def test_failure_is_traced_and_webhook_still_answers(client, conn, monkeypatch):
+def test_failure_is_traced_and_meta_is_told_to_resend(client, conn, monkeypatch):
     def boom(*a, **k):
         raise RuntimeError("disk full")
     monkeypatch.setattr(BizStore, "add_message", boom)
     r = post(client, payload("PID_A", "9111", "wamid.1"), "secret-alpha")
-    assert r.status_code == 200 and r.json()["results"] == ["error"]
+    assert r.status_code == 500 and r.json()["results"] == ["error"]
     t = BizStore(conn, "alpha").list_traces()[0]
     assert t["status"] == "error" and "disk full" in t["error"]
 

@@ -1,9 +1,10 @@
 """WhatsApp webhook: verify, find the business, de-duplicate, save the message, capture the ad click ID, trace."""
 import json
+import logging
 import os
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 
 from core import businesses, pipeline, whatsapp
 from core.config import Settings
@@ -12,6 +13,7 @@ from core.channels import WHATSAPP
 from core.inbound import Inbound, store_inbound
 
 router = APIRouter()
+log = logging.getLogger("vyapo.gateway")
 
 
 def _to_inbound(m: whatsapp.InboundMessage) -> Inbound:
@@ -47,6 +49,10 @@ async def receive(request: Request, background: BackgroundTasks):
     response = _handle(settings, body, signature, jobs)
     for biz_id, stored in jobs:   # answered after the webhook has replied, so Meta is never kept waiting
         background.add_task(pipeline.run_job, request.app, biz_id, stored.conversation_id, stored.message_id, stored.trace_id)
+    if "error" in response.get("results", []):
+        # Not saved: an error status makes Meta send the webhook again. Messages that were saved are still answered
+        # (the background tasks run), and come back as duplicates.
+        return JSONResponse(response, status_code=500)
     return response
 
 
@@ -85,7 +91,10 @@ def _handle(settings: Settings, body: bytes, signature: str, jobs: list | None =
         results = [store_inbound(conn, biz_id, config_version, _to_inbound(m)) for m in messages]
         if jobs is not None:
             jobs.extend((biz_id, r) for r in results if r == "stored")
-        _audit(conn, biz_id, pid, "ok" if messages else "no_messages", f"{len(messages)} message(s)", body)
+        try:
+            _audit(conn, biz_id, pid, "ok" if messages else "no_messages", f"{len(messages)} message(s)", body)
+        except Exception:  # noqa: BLE001  the messages are saved; a missing audit row must not stop their replies
+            log.exception("could not write the webhook audit for %s", biz_id)
         return {"status": "ok", "results": results}
     finally:
         conn.close()

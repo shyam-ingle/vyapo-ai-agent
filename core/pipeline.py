@@ -33,6 +33,7 @@ class TurnContext:
     first_reply: bool          # nothing has been sent to this lead yet
     llm: object
     greeting: str = ""         # a welcome the lead has already read that is not in `history` (web chat page)
+    ad_id: str = ""            # the Click-to-WhatsApp ad the lead came from, if any
 
 
 @dataclass
@@ -143,7 +144,7 @@ def run(conn, sender, llm, biz_id: str, conversation_id: int, message_id: int, t
         greeting = config.web.welcome_message if first_reply and contact["channel"] == channels.WEB else ""
         ctx = TurnContext(biz_id=biz_id, business_name=biz["name"], channel=contact["channel"], pack_config=config.pack,
                           answers=answers, result=lead["result"], contact_name=contact["name"] or "", history=history,
-                          new_text=new_text, first_reply=first_reply, greeting=greeting,
+                          new_text=new_text, first_reply=first_reply, greeting=greeting, ad_id=lead["ad_id"] or "",
                           llm=CappedLLM(llm, store, config.daily_model_calls))
         out: TurnOutcome = pack.run_turn(ctx)
         detail = {**out.detail, "user_message": new_text, "state_before": {"active_flow": "lead", "slots": {"lead": answers}}}

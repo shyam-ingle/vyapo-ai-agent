@@ -8,7 +8,7 @@ The agent receives a lead from a Click-to-WhatsApp (CTWA) ad, asks a few questio
 
 **Channels (decided 2026-12-04):** two chat interfaces on the same pipeline: WhatsApp (Meta WABA) and a browser chat page like BKAI Vanika's `/chat/{hotel_id}`, here `/chat/{biz_id}`. A channel is only a way in and out; understanding, memory, decisions, checks, handover and the admin panel are shared.
 
-**Not in version 1:** pricing, availability, booking or payment tools; a second industry pack; Instagram or other channels.
+**Not in version 1:** pricing, availability, booking or payment tools; Instagram or other channels. A second industry pack (`travel`, for The Indian Voyage) was added on 2026-12-07 at the owner's request.
 
 **Design test:** adding another industry needs no change to the core.
 
@@ -130,7 +130,7 @@ Stack: Python 3.11+, FastAPI, Vite admin panel, one interface to the LLM provide
 ```
 core/        gateway (WhatsApp), web_chat, channels, inbound, tenancy, pipeline, followups, capi, handover, storage
 web/         browser chat page
-packs/       edtech/
+packs/       edtech/, travel/
 admin/       copied and cleaned panel
 tests/       unit, tenant isolation, scenarios
 migrations/

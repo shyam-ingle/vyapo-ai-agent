@@ -4,6 +4,15 @@ Last updated: 2026-12-07
 
 **Stage:** Phase 1, the admin back end and the Phase 2 pipeline with the nursing and physiotherapy slice built (not yet committed, not yet tested with a real model). 109 tests pass.
 
+## Travel pack and The Indian Voyage (tiv) (2026-12-07, built, tested with a fake model only)
+
+- Owner's request: a second business, The Indian Voyage (`tiv`), a wildlife tour agency, under a new `travel` pack. This changes the "no second industry pack in version 1" line in ARCHITECTURE.md, now updated.
+- `packs/travel/`: its own Understand, Decide, Compose and Check, smaller than edtech's. Tours, questions, must-haves and facts are configuration. Config: `config/businesses/tiv.json`; details and the chat flow in [TIV_CONFIG.md](TIV_CONFIG.md).
+- Core change: `TurnContext.ad_id`, so an ad can name its tour (`ad_ids` on each package).
+- Owner confirmed (2026-12-07): Pilibhit number +91 92685 65536; the qualifying questions and stay type as the budget question; handover for a call however far away the trip; spellings The Indian Voyage and Pilibhit. No number yet for Corbett or other tours, so none is shared for them. Agent name: Aranya.
+- Still missing from the client: see `pack.open_items` in the config. No tour facts yet, so the agent qualifies and hands over but answers no tour questions itself.
+- Not created in any database, not deployed, not tried with a real model.
+
 ## Supabase port, database choice and super admin (2026-12-06, built, not yet run against a real Postgres)
 
 - Owner decisions: port to Supabase now. The database is decided only by `USE_LOCAL_DB` in the environment, read at startup: `false` (the default) is Supabase, `true` is local SQLite. No switching while the app runs (a panel switch was built and removed the same day). The super admin's login is in the environment. The super admin creates the admin login of each business.
@@ -86,6 +95,7 @@ Built from the client's config document into `config/businesses/mindbiz.json`, c
 
 | biz_id | Status |
 |---|---|
+| `tiv` | The Indian Voyage, travel pack. Config built from the owner's brief (2026-12-07). Phone number ID, WhatsApp secrets (`WA_APP_SECRET_TIV`, `WA_TOKEN_TIV`) and the Corbett/default sales number still missing. Not created in any database |
 | `mindbiz` | Config built from the client's document (see above). Still placeholder: phone number ID `PENDING_mindbiz` (needs the real Meta ID) and the WhatsApp secrets, which go in `.env` as `WA_APP_SECRET_MINDBIZ` and `WA_TOKEN_MINDBIZ`. Local SQLite only |
 
 ## Admin panel

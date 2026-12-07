@@ -1373,7 +1373,7 @@ async function verifyAndShowDashboard() {
       maybeApplyPendingNotificationRoute(chats);
       startPolling();
       syncNotificationStatus();
-    } else if (res.status === 403 || res.status === 404) {
+    } else if (res.status === 401 || res.status === 403 || res.status === 404) {
       handleLogout();
     } else {
       // e.g. 500, 429, etc. We don't remove password. Try showing dashboard anyway so it can retry.
@@ -2137,7 +2137,7 @@ async function fetchChats(showToast = false, refresh = false, append = false) {
     }
 
     const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(20000) });
-    if (res.status === 403 || res.status === 404) { handleLogout(); return; }
+    if (res.status === 401 || res.status === 403 || res.status === 404) { handleLogout(); return; }
     if (!res.ok) throw new Error('Request Failed');
 
     const newChats = await res.json();

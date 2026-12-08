@@ -109,6 +109,8 @@ def _materials(cfg: dict, package_id: str | None) -> tuple[list, list, str]:
 def decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool, has_bot_reply: bool,
            result: str, ad_id: str = "", ad_text: str = "") -> Decision:
     d = _decide(cfg, answers, u, contact_has_name, has_bot_reply, result, ad_id, ad_text)
+    if d.result != "junk":
+        d.result = _status(cfg, d.answers, u)
     d.question = question(cfg, d.ask, d.answers)
     if not has_bot_reply and d.step in ("ask", "handover") and package(cfg, d.answers.get("package")):
         _acknowledge(d, label(cfg, d.answers["package"]))
@@ -215,6 +217,16 @@ def _decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool, has
     a["handover_reason"] = "qualified and agreed to a call"
     d.step, d.pause, d.why = "handover", True, a["handover_reason"]
     return d
+
+
+def _status(cfg: dict, a: dict, u: Understood) -> str:
+    """Interested: named a tour, or gave the trip details. Qualified: has the must-haves and wants a call."""
+    if a.get("opted_out"):
+        return "in_progress"
+    has_trip = _result(cfg, a) == "qualified"          # the flow's own test: tour or open to ideas, plus must-haves
+    if has_trip and (a.get("agrees_to_call") is True or u.escalate == "asks_human"):
+        return "qualified"
+    return "interested" if has_trip or a.get("package") not in (None, UNSURE) else "in_progress"
 
 
 def _next(keys: list[str], a: dict, has_name: bool) -> str | None:

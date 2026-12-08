@@ -109,9 +109,9 @@ def test_full_chat_reaches_handover():
     chat.turn("1")
     assert chat.answers["package"] == "pilibhit" and chat.d.ask == "travel_month"
     chat.turn(slots={"travel_month": "March 2027"})
-    assert chat.d.ask == "adults" and chat.result == "in_progress"
+    assert chat.d.ask == "adults" and chat.result == "interested"
     chat.turn(slots={"adults": 2, "children": 1})                # both from one answer
-    assert chat.result == "qualified" and chat.d.ask == "departure_city"
+    assert chat.result == "interested" and chat.d.ask == "departure_city"
     chat.turn(slots={"departure_city": "Delhi"})
     chat.turn(slots={"stay_type": "Luxury"})
     assert chat.d.ask == "name" and chat.answers["material_sent"] == "pending"
@@ -178,7 +178,7 @@ def test_unsure_lead_can_still_qualify():
     chat = Chat()
     chat.turn("3")
     chat.turn(slots={"travel_month": "December", "adults": 4})
-    assert chat.answers["package"] == "unsure" and chat.result == "qualified"
+    assert chat.answers["package"] == "unsure" and chat.result == "interested"
 
 
 def test_price_question_is_not_answered_and_noted():
@@ -213,7 +213,7 @@ def test_declining_a_call_hands_over_to_chat():
     chat.turn(package="corbett", slots={"travel_month": "May", "adults": 2, "children": 0,
                                         "departure_city": "Mumbai", "stay_type": "comfort", "name": "Ravi"})
     chat.turn(slots={"agrees_to_call": False})
-    assert chat.d.step == "consent_declined" and chat.d.pause and chat.result == "qualified"
+    assert chat.d.step == "consent_declined" and chat.d.pause and chat.result == "interested"
 
 
 def test_junk_vendor_is_closed_silently():
@@ -277,7 +277,7 @@ def test_web_chat_turns_through_the_pipeline(app):
     conv = s.get_conversation_by_external("web", channels.visitor_external_id(token))
     lead = s.get_lead_by_contact(conv["contact_id"])
     answers = json.loads(lead["answers_json"])
-    assert lead["result"] == "qualified" and answers["package"] == "corbett" and answers["adults"] == 3
+    assert lead["result"] == "interested" and answers["package"] == "corbett" and answers["adults"] == 3
 
 
 def test_ad_words_reach_the_pack_from_a_whatsapp_message(settings, db, monkeypatch):

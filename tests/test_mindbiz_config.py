@@ -67,7 +67,7 @@ def test_facts_match_the_client_document(cfg):
                                                   "bachelors", "masters", "vocational_dual", "job_search_visa", "language_course"]
     assert [x["id"] for x in p["programmes"] if x.get("priority") == "high"] == ["nurse_b2", "nurse_training"]
     assert p["follow_up"]["when_no_reply"] == ["2 hours", "22 hours"]  # free messaging window only
-    assert set(p["results"]) == {"in_progress", "qualified", "junk"} and "categories" not in p
+    assert set(p["results"]) == {"in_progress", "interested", "qualified", "confirmed", "junk"} and "categories" not in p
     assert p["agent"]["channels"] == ["WhatsApp", "Web chat"]
     assert p["business"]["phones"] == ["+91 98870 20529", "+91 91191 76344", "+49 170 9821198"]
 

@@ -79,8 +79,7 @@ CTWA ad -> WhatsApp -> Gateway (verify, find tenant, de-duplicate, save ad click
 
 - Only WhatsApp leads are sent. Web chat leads are never sent to Meta (decided 2026-12-04).
 - Save the CTWA click ID from the first message. Without it a result cannot be attributed to the ad.
-- Send lead status changes, including junk. The event name for each status is tenant config.
-- Verify early which event names Meta accepts for WhatsApp ad leads, especially for junk.
+- Send lead status changes. The event name for each status is tenant config. Meta accepts only its own event names for business messaging and has none for junk, so junk sends nothing (checked 2026-12-08).
 - Each event has a unique ID, is sent once and is retried on failure.
 - Send identifiers, status and value, not chat text.
 - Send to the dataset linked to the WhatsApp Business Account. A normal web dataset gets rejected (error subcode 2804132). See `meta-capi-waba-guide.md` in BKAI Vanika.

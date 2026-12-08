@@ -23,6 +23,14 @@ def no_paid_model_calls(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_real_meta_events(monkeypatch):
+    """Tests must never report anything to Meta."""
+    def refuse(*args, **kwargs):
+        raise AssertionError("a test tried to send a real Meta event")
+    monkeypatch.setattr("core.capi.CapiSender.send", refuse)
+
+
+@pytest.fixture(autouse=True)
 def no_seed_from_env(monkeypatch):
     """A developer's .env may name a seed business; tests build their own."""
     for k in ("VYAPO_SEED_BIZ_ID", "VYAPO_SEED_ADMIN_USERNAME", "VYAPO_SEED_ADMIN_PASSWORD"):

@@ -6,21 +6,22 @@ a business user reaches only their own business; the super admin reaches any.
 import json
 import os
 import sqlite3
+from datetime import datetime, timezone
 from typing import Iterator
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from core import auth, businesses, channels, outbound, packs
+from core import auth, businesses, capi, channels, outbound, packs
 from core.config import Settings
 from core.db import connect_for
 from core.sender import SendError, WindowClosed
 from core.store import BizStore, StaleVersion
 from core.net import client_ip
+from core.statuses import STATUSES
 
 router = APIRouter(prefix="/admin")
 
-STATUSES = ("in_progress", "qualified", "junk")
 
 
 # ── plumbing ────────────────────────────────────────────────────────
@@ -189,9 +190,10 @@ def chats(limit: int = 25, offset: int = 0, biz_id: str | None = None,
             "role": _role(r["last_direction"] or "in"),
             "last_updated": r["last_updated"],
             "lead_status": r["result"] or "in_progress",
-            # The panel's Actionables tab lists Hot and Warm chats: qualified leads, and leads waiting for a person.
-            "hot_label": "Hot" if r["result"] == "qualified" else ("Warm" if r["bot_paused"] else ""),
-            "hot_score": 2 if r["result"] == "qualified" else (1 if r["bot_paused"] else 0),
+            # The panel's Actionables tab lists Hot and Warm chats: qualified and interested leads, and leads waiting for a person.
+            "hot_label": "Hot" if r["result"] == "qualified" else
+                         ("Warm" if r["bot_paused"] or r["result"] == "interested" else ""),
+            "hot_score": 2 if r["result"] == "qualified" else (1 if r["bot_paused"] or r["result"] == "interested" else 0),
             "ai_paused": bool(r["bot_paused"]),
             "source": r["channel"],
             "remark": r["remark"] or "",
@@ -216,6 +218,11 @@ def chat(session_id: str, limit: int = 20, offset: int = 0,
         "sales_outcome": {"outcome_code": lead["outcome"]} if lead["outcome"] else None,
         "last_updated": history[-1]["created_at"] if history else conv["created_at"],
         "lead_context": {"name": contact["name"]},
+        # What Meta has been told about this lead, with its reason when it refused.
+        "meta": {"from_ad": bool(lead["ctwa_clid"]),
+                 "events": [{"name": e["event_name"], "status": e["status"], "error": e["error"],
+                             "at": datetime.fromtimestamp(e["last_attempt_at"] or e["event_time"], timezone.utc).isoformat()}
+                            for e in store.capi_events_of(lead["lead_id"])]},
     }
 
 
@@ -228,6 +235,7 @@ class PauseBody(BaseModel):
 class StatusBody(BaseModel):
     session_id: str
     status: str
+    value: float | None = None     # amount paid, required to confirm
 
 
 class RemarkBody(BaseModel):
@@ -255,12 +263,25 @@ def pause(body: PauseBody, user=Depends(current_user), conn: sqlite3.Connection 
 
 
 @router.post("/lead-status")
-def lead_status(body: StatusBody, user=Depends(current_user), conn: sqlite3.Connection = Depends(get_conn)):
+def lead_status(body: StatusBody, request: Request, background: BackgroundTasks, user=Depends(current_user),
+                conn: sqlite3.Connection = Depends(get_conn)):
     if body.status not in STATUSES:
         raise HTTPException(status_code=400, detail=f"status must be one of {STATUSES}")
+    if body.status == "confirmed" and not (body.value and 0 < body.value < 1e9):
+        raise HTTPException(status_code=400, detail="Enter the amount paid to confirm a lead")
     store, _, _, conv = session_store(conn, user, body.session_id)
     _save_lead(store, conv, result=body.status)
+    capi.queue(conn, store.biz_id, _lead(store, conv)["lead_id"], body.value)
+    background.add_task(_send_events, request.app, store.biz_id)
     return {"ok": True, "status": body.status}
+
+
+def _send_events(app, biz_id: str) -> None:
+    conn = connect_for(app.state.settings)
+    try:
+        capi.send_pending(conn, app.state.capi, biz_id)
+    finally:
+        conn.close()
 
 
 @router.post("/lead-remark")

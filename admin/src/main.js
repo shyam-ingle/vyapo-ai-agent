@@ -402,7 +402,7 @@ function updateHomeBadges(scopeChats) {
 
   const active = document.getElementById('status-filter')?.value || '';
   const labels = {
-    '': 'All', in_progress: 'In progress', qualified: 'Qualified', junk: 'Junk',
+    '': 'All', in_progress: 'In progress', interested: 'Interested', qualified: 'Qualified', confirmed: 'Confirmed', junk: 'Junk',
   };
   document.querySelectorAll('#status-chips .home-chip[data-status]').forEach(chip => {
     const status = chip.dataset.status;
@@ -1601,7 +1601,9 @@ function updateDashboardKPIs() {
   const count = status => currentChats.filter(c => c.lead_status === status).length;
   setCount(document.getElementById('kpi-total'), currentChats.length);
   setCount(document.getElementById('kpi-in_progress'), count('in_progress'));
+  setCount(document.getElementById('kpi-interested'), count('interested'));
   setCount(document.getElementById('kpi-qualified'), count('qualified'));
+  setCount(document.getElementById('kpi-confirmed'), count('confirmed'));
   setCount(document.getElementById('kpi-junk'), count('junk'));
 }
 
@@ -1817,19 +1819,7 @@ function updateChatHeader(chat) {
       : '';
   }
 
-  // Meta sync status sits next to the lead status in the details panel
-  const metaSyncText = document.getElementById('meta-sync-text');
-  if (metaSyncText) {
-    if (chat.meta_sync_status) {
-      const isSuccess = chat.meta_sync_status === 'success';
-      const time = formatTime(chat.meta_sync_time);
-      metaSyncText.textContent = `${isSuccess ? '✓ Synced to Meta' : '✗ Meta sync failed'} · ${time}`;
-      metaSyncText.parentElement.classList.toggle('failed', !isSuccess);
-      metaSyncText.parentElement.style.display = 'flex';
-    } else {
-      metaSyncText.parentElement.style.display = 'none';
-    }
-  }
+  showMetaSync(chat);
 
   syncRemarkPanel(chat);
 
@@ -1839,10 +1829,45 @@ function updateChatHeader(chat) {
   applyWindowClosedState();
 }
 
+// What Meta has been told about this lead (Conversions API), under the lead status.
+function showMetaSync(chat) {
+  const text = document.getElementById('meta-sync-text');
+  if (!text) return;
+  const meta = chat.meta;
+  const lines = (meta?.events || []).map(e => {
+    if (e.status === 'sent') return `✓ ${e.name} sent to Meta · ${formatTime(e.at)}`;
+    if (e.error) return `✗ ${e.name} not accepted${e.status === 'pending' ? ', will retry' : ''}: ${e.error}`;
+    return `… ${e.name} waiting to send`;
+  });
+  if (meta && !lines.length) {
+    lines.push(meta.from_ad ? 'Nothing sent to Meta yet' : 'Not from an ad, so nothing goes to Meta');
+  }
+  text.textContent = lines.join('\n');
+  text.parentElement.classList.toggle('failed', (meta?.events || []).some(e => e.status !== 'sent' && e.error));
+  text.parentElement.style.display = lines.length ? 'block' : 'none';
+}
+
+async function refreshMetaSync(sessionId) {
+  try {
+    const url = new URL(`/admin/chat/${sessionId}`, window.location.origin);
+    if (adminUsername) url.searchParams.set('admin_username', adminUsername);
+    url.searchParams.set('limit', '1');
+    const res = await fetch(url.toString());
+    if (!res.ok) return;
+    const { meta } = await res.json();
+    const chat = chats.find(c => c.session_id === sessionId);
+    if (!chat) return;
+    chat.meta = meta;
+    if (activeSessionId === sessionId) showMetaSync(chat);
+  } catch { /* the next time the chat opens will show it */ }
+}
+
 // ── LEAD DETAILS PANEL (drops down from the top) ───────────────────
 const LEAD_STATUS_LABELS = {
   in_progress: 'In progress',
+  interested: 'Interested',
   qualified: 'Qualified',
+  confirmed: 'Confirmed',
   junk: 'Junk',
 };
 
@@ -1851,6 +1876,7 @@ function isLeadPanelOpen() {
 }
 
 function openLeadPanel(focusRemark = false) {
+  if (activeSessionId) refreshMetaSync(activeSessionId);
   if (!activeSessionId) return;
   const panel = document.getElementById('lead-panel');
   if (!panel) return;
@@ -2231,8 +2257,7 @@ async function fetchHistory(sessionId) {
         campaign_name: data.campaign_name || '',
         ai_paused: !!data.ai_paused,
         lead_status: data.lead_status || '',
-        meta_sync_status: data.meta_sync_status || '',
-        meta_sync_time: data.meta_sync_time || '',
+        meta: data.meta,
         remark: data.remark || '',
         sales_outcome: data.sales_outcome || null,
         guest_name: (data.lead_context && data.lead_context.name) || ''
@@ -2246,6 +2271,7 @@ async function fetchHistory(sessionId) {
       if (typeof data.lead_status !== 'undefined') chat.lead_status = data.lead_status;
       if (typeof data.remark !== 'undefined') chat.remark = data.remark;
       if (typeof data.sales_outcome !== 'undefined') chat.sales_outcome = data.sales_outcome;
+      if (typeof data.meta !== 'undefined') chat.meta = data.meta;
     }
     updateChatHeader(chat);
     renderMessages(activeHistory);
@@ -2828,6 +2854,16 @@ async function submitLeadStatus(status, sessionId = activeSessionId) {
     status,
     admin_username: adminUsername,
   };
+  if (status === 'confirmed') {
+    const entered = window.prompt('Amount paid (₹)');
+    const value = Number((entered || '').replace(/[,\s₹]/g, ''));
+    if (!(value > 0)) {
+      if (entered !== null) toast('Enter the amount paid to confirm');
+      if (isActive) syncLeadStatusUI(chats.find(c => c.session_id === sessionId)?.lead_status || '');
+      return;
+    }
+    payload.value = value;
+  }
 
   try {
     const res = await fetch('/admin/lead-status', {
@@ -2844,6 +2880,7 @@ async function submitLeadStatus(status, sessionId = activeSessionId) {
       }
       if (isActive) syncLeadStatusUI(status);
       renderChatList();
+      setTimeout(() => refreshMetaSync(sessionId), 4000);   // the event is sent just after the save
     } else {
       toast('Failed to update status');
       if (isActive) syncLeadStatusUI(chats.find(c => c.session_id === sessionId)?.lead_status || '');
@@ -3457,7 +3494,9 @@ function clearReplyState() {
 function getStatusEmoji(status) {
   const map = {
     in_progress: '💬',
+    interested: '👀',
     qualified: '✅',
+    confirmed: '🎉',
     junk: '🗑️'
   };
   return map[status] || '';

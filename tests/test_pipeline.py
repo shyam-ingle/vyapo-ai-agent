@@ -95,14 +95,14 @@ def test_nurse_without_b2_becomes_nurse_training(mb):
     assert a["programme"] == "nurse_training"
 
 
-def test_not_met_is_qualified_by_intent_and_shares_number(mb):
+def test_not_met_is_interested_and_shares_number(mb):
     say, replies, st = web(mb, FakeLLM([{"programme": "physiotherapist", "slots": {"consent": True, "physio_degree": "none"}},
                                        {"slots": {"education": "other"}}]))
     say("physio, no degree")
     assert "highest education" in replies()[0]          # asked first, so another service can be suggested
     say("something else")
     ld, a, *_ = lead(mb, st["token"])
-    assert ld["result"] == "qualified" and "must-have not met" in a["result_reason"]
+    assert ld["result"] == "interested" and "must-have not met" in a["result_reason"]
     assert "98870" in replies()[-1] and not ld["bot_paused"]
 
 
@@ -264,7 +264,7 @@ def test_qualified_physio_fresher_is_invited_to_the_webinar(mb):
         "german_level": "none", "experience_years": 0}}]))
     say("BPT fresher, happy to learn German")
     ld, a, *_ = lead(mb, st["token"])
-    assert ld["result"] == "qualified" and "webinar" in replies()[0] and a["material_sent"].startswith("pending")
+    assert ld["result"] == "interested" and "webinar" in replies()[0] and a["material_sent"].startswith("pending")
 
 
 def test_nurse_salary_is_never_given_to_a_physio():
@@ -321,12 +321,12 @@ def test_a_clear_message_ends_the_unclear_run(mb):
     assert "98870" not in replies()[-1]
 
 
-def test_naming_any_job_marks_the_lead_qualified_and_a_greeting_does_not(mb):
+def test_naming_any_job_marks_the_lead_interested_and_a_greeting_does_not(mb):
     say, replies, st = web(mb, FakeLLM([{}, {"programme": "other", "slots": {"field": "OT technician"}}]))
     say("hello")
     assert lead(mb, st["token"])[0]["result"] == "in_progress"
     say("operation theatre technician job")
-    assert lead(mb, st["token"])[0]["result"] == "qualified"
+    assert lead(mb, st["token"])[0]["result"] == "interested"
 
 
 def test_the_website_goes_with_the_number_once_and_only_then(mb):

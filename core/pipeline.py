@@ -8,7 +8,7 @@ import logging
 import time
 from dataclasses import dataclass, field
 
-from core import businesses, channels, outbound, packs, whatsapp
+from core import businesses, capi, channels, outbound, packs, statuses, whatsapp
 from core.budget import CappedLLM
 from core.db import connect_for, now
 from core.locks import conversation_lock
@@ -26,7 +26,7 @@ class TurnContext:
     channel: str
     pack_config: dict          # the business's `pack` values, already validated
     answers: dict              # what we know about the lead so far
-    result: str                # in_progress | qualified | junk
+    result: str                # one of core.statuses.STATUSES
     contact_name: str
     history: list              # [(role, text)] role is "lead", "bot" or "human", oldest first
     new_text: str              # the lead's unanswered message(s), joined
@@ -74,6 +74,7 @@ def run_job(app, biz_id: str, conversation_id: int | None, message_id: int | Non
     try:
         conn = connect_for(app.state.settings)
         run(conn, app.state.sender, llm, biz_id, conversation_id, message_id, trace_id)
+        capi.send_pending(conn, getattr(app.state, "capi", None), biz_id)     # after the reply has gone
     except Exception as exc:  # noqa: BLE001
         log.exception("pipeline failed for %s", biz_id)
         try:
@@ -172,10 +173,12 @@ def run(conn, sender, llm, biz_id: str, conversation_id: int, message_id: int, t
         after = dict(out.answers)
         if out.reply and status != "replied":
             after["_last_asked"] = answers.get("_last_asked")   # the question did not reach the lead
-        fields = {"answers_json": json.dumps(after), "result": out.result}
+        current = store.get_lead(lead["lead_id"])["result"]      # a person may have changed it meanwhile
+        fields = {"answers_json": json.dumps(after), "result": statuses.after_agent_turn(current, out.result)}
         if out.pause:
             fields["bot_paused"] = 1
         _save_lead(store, conn, lead["lead_id"], **fields)
+        capi.queue(conn, biz_id, lead["lead_id"])
         detail["state_after"] = {"active_flow": "lead", "slots": {"lead": after}}
         detail["reply"] = out.reply
         if out.pause and status == "replied":

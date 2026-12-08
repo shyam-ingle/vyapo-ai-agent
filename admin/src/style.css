@@ -2429,6 +2429,8 @@ a.msg-btn-link:hover {
 
 [data-status="in_progress"] { --chip-bg: #FDF0C4; --chip-fg: #6B4503; --chip-dot: #C98A0B; --chip-bd: #E6C25A; }
 [data-status="qualified"] { --chip-bg: #D8F3E2; --chip-fg: #0F4D2B; --chip-dot: #1B8A4B; --chip-bd: #9ED8B6; }
+[data-status="interested"] { --chip-bg: #DCEBFB; --chip-fg: #12406E; --chip-dot: #2B74C7; --chip-bd: #A9CBEF; }
+[data-status="confirmed"] { --chip-bg: #E9E0FA; --chip-fg: #3E2576; --chip-dot: #6D45C4; --chip-bd: #C9B6EE; }
 [data-status="junk"] { --chip-bg: #E8ECEB; --chip-fg: #3B4D48; --chip-dot: #7C8C87; --chip-bd: #C3CDC9; }
 
 /* Drop-down lead details panel */
@@ -2528,6 +2530,9 @@ a.msg-btn-link:hover {
 .lead-sync {
   font-size: 12.5px;
   color: #51635E;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  margin: 0 0 8px;
 }
 
 .lead-sync.failed {
@@ -3795,7 +3800,9 @@ body {
 }
 
 .kpi-in_progress { color: #6B4503; }
+.kpi-interested { color: #12406E; }
 .kpi-qualified { color: #0F4D2B; }
+.kpi-confirmed { color: #3E2576; }
 .kpi-junk { color: #3B4D48; }
 
 /* ── Actionables ── */

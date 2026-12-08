@@ -12,8 +12,13 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from core.db import now
 from core.packs import load_pack
+from core.statuses import STATUSES
 
 BIZ_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,31}$")
+# The only event names Meta takes for business messaging. It has none for junk.
+META_EVENTS = {"Purchase", "LeadSubmitted", "QualifiedLead", "InitiateCheckout", "AddToCart", "ViewContent",
+               "OrderCreated", "OrderShipped", "OrderDelivered", "OrderCanceled", "OrderReturned", "CartAbandoned",
+               "RatingProvided", "ReviewProvided"}
 
 
 class WhatsAppConfig(BaseModel):
@@ -26,7 +31,19 @@ class WhatsAppConfig(BaseModel):
 class MetaConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     waba_id: str | None = None
-    capi_dataset_id: str | None = None
+    capi_dataset_id: str | None = None      # none = nothing is sent to Meta
+    # lead status -> Meta event name
+    capi_events: dict[str, str] = {"interested": "LeadSubmitted", "qualified": "QualifiedLead", "confirmed": "Purchase"}
+    currency: str = Field(default="INR", pattern="^[A-Z]{3}$")      # of the amount sent with a Purchase
+    capi_test_code: str | None = None       # Events Manager test code, only while checking the setup
+
+    @field_validator("capi_events")
+    @classmethod
+    def _known_events(cls, v: dict) -> dict:
+        wrong = set(v) - set(STATUSES)
+        if wrong or set(v.values()) - META_EVENTS:
+            raise ValueError("capi_events maps a lead result to one of Meta's business messaging event names")
+        return v
 
 
 class WebConfig(BaseModel):

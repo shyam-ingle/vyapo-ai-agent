@@ -8,7 +8,10 @@
     "app_secret_env": "WA_APP_SECRET_MINDBIZ",
     "access_token_env": "WA_TOKEN_MINDBIZ"
   },
-  "meta": {},
+  "meta": {
+    "waba_id": "2324767821407204",
+    "capi_dataset_id": "1152303087398954"
+  },
   "web": {
     "welcome_message": "Hi! I'm Fhelios's AI assistant.\n\nWhat are you looking for?\n\n1) Nursing jobs in Germany\n2) Physiotherapy jobs in Germany\n3) Study in Europe, or Ausbildung (paid job training) in Germany\n4) German or French language course\n5) Something else, or not sure yet"
   },
@@ -568,9 +571,17 @@
         "rule": "Everything not yet decided, including leads who have gone quiet. Silence alone is never junk.",
         "action": "Keep asking the qualification questions and following up."
       },
+      "interested": {
+        "rule": "Names a job or course.",
+        "action": "Keep asking the qualification questions."
+      },
       "qualified": {
-        "rule": "Meets the programme's must-have items.",
+        "rule": "Meets the programme's must-have items and agrees to a call.",
         "action": "Hand over to sales and share the matching material."
+      },
+      "confirmed": {
+        "rule": "Enrolled and paid. Set by a person in the panel.",
+        "action": "No agent action."
       },
       "junk": {
         "rule": "Spam, abuse, wrong number, vendor or job seller, test entry, or clearly unrelated.",

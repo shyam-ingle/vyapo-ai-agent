@@ -100,13 +100,17 @@
       <div id="status-chips" class="home-chips" role="group" aria-label="Filter by lead status">
         <button type="button" class="home-chip on" data-status="">All</button>
         <button type="button" class="home-chip" data-status="in_progress"><span class="home-chip-dot"></span>In progress</button>
+        <button type="button" class="home-chip" data-status="interested"><span class="home-chip-dot"></span>Interested</button>
         <button type="button" class="home-chip" data-status="qualified"><span class="home-chip-dot"></span>Qualified</button>
+        <button type="button" class="home-chip" data-status="confirmed"><span class="home-chip-dot"></span>Confirmed</button>
         <button type="button" class="home-chip" data-status="junk"><span class="home-chip-dot"></span>Junk</button>
       </div>
       <select id="status-filter" class="visually-hidden" tabindex="-1" aria-hidden="true">
         <option value="">All Leads</option>
         <option value="in_progress">In progress</option>
+        <option value="interested">Interested</option>
         <option value="qualified">Qualified</option>
+        <option value="confirmed">Confirmed</option>
         <option value="junk">Junk</option>
       </select>
 
@@ -136,7 +140,9 @@
         </div>
         <div id="status-sheet-options" class="status-sheet-options" role="group" aria-label="Lead status">
           <button type="button" class="lead-opt" data-status="in_progress">In progress</button>
+          <button type="button" class="lead-opt" data-status="interested">Interested</button>
           <button type="button" class="lead-opt" data-status="qualified">Qualified</button>
+          <button type="button" class="lead-opt" data-status="confirmed">Confirmed</button>
           <button type="button" class="lead-opt" data-status="junk">Junk</button>
         </div>
         <button type="button" id="status-sheet-handle" class="lead-panel-handle" aria-label="Close"><span></span></button>
@@ -200,9 +206,17 @@
             <h3 class="kpi-title"><span class="kpi-dot"></span>In progress</h3>
             <p id="kpi-in_progress" class="kpi-value kpi-in_progress">0</p>
           </button>
+          <button class="kpi-card kpi-action" id="kpi-interested-card" data-status="interested">
+            <h3 class="kpi-title"><span class="kpi-dot"></span>Interested</h3>
+            <p id="kpi-interested" class="kpi-value kpi-interested">0</p>
+          </button>
           <button class="kpi-card kpi-action" id="kpi-qualified-card" data-status="qualified">
             <h3 class="kpi-title"><span class="kpi-dot"></span>Qualified</h3>
             <p id="kpi-qualified" class="kpi-value kpi-qualified">0</p>
+          </button>
+          <button class="kpi-card kpi-action" id="kpi-confirmed-card" data-status="confirmed">
+            <h3 class="kpi-title"><span class="kpi-dot"></span>Confirmed</h3>
+            <p id="kpi-confirmed" class="kpi-value kpi-confirmed">0</p>
           </button>
           <button class="kpi-card kpi-action" id="kpi-junk-card" data-status="junk">
             <h3 class="kpi-title"><span class="kpi-dot"></span>Junk</h3>
@@ -336,17 +350,21 @@
 
             <div class="lead-label-row">
               <p class="lead-label">Lead status</p>
-              <span class="lead-sync"><span id="meta-sync-text"></span></span>
             </div>
+            <p class="lead-sync"><span id="meta-sync-text"></span></p>
             <div id="lead-status-options" class="lead-options" role="group" aria-label="Lead status">
               <button type="button" class="lead-opt" data-status="in_progress">In progress</button>
+              <button type="button" class="lead-opt" data-status="interested">Interested</button>
               <button type="button" class="lead-opt" data-status="qualified">Qualified</button>
+              <button type="button" class="lead-opt" data-status="confirmed">Confirmed</button>
               <button type="button" class="lead-opt" data-status="junk">Junk</button>
             </div>
             <select id="lead-status-select" class="visually-hidden" tabindex="-1" aria-hidden="true">
               <option value="">Set Status</option>
               <option value="in_progress">In progress</option>
+              <option value="interested">Interested</option>
               <option value="qualified">Qualified</option>
+              <option value="confirmed">Confirmed</option>
               <option value="junk">Junk</option>
             </select>
 

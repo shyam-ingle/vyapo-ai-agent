@@ -7,7 +7,9 @@ import re
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-RESULTS = ("in_progress", "qualified", "junk")      # the same three the core and the admin panel use
+from core.statuses import STATUSES
+
+RESULTS = STATUSES
 TOPICS = ("price", "itinerary", "dates", "best_time", "safari", "stay", "transport", "sighting", "inclusions",
           "about", "contact", "other")
 UNSURE = "unsure"      # wants a tour but has not chosen one

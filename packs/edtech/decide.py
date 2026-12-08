@@ -110,10 +110,9 @@ def _material(programme: str, cfg: dict) -> tuple[list, list, str]:
 def decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
            has_bot_reply: bool, result: str, ad_text: str = "") -> Decision:
     d = _decide(cfg, answers, u, contact_has_name, has_bot_reply, result, ad_text)
-    # The status shows intent: naming a job or course is enough, listed or not. It is set after the flow, which
-    # still uses the must-haves to decide what to ask, send and hand over.
-    if d.result == "in_progress" and _has_intent(d.answers):
-        d.result = "qualified"
+    # The status is set after the flow, which has its own use for the must-haves (what to ask, send and hand over).
+    if d.result != "junk":
+        d.result = _status(cfg, d.answers, u)
     d.question = S.question(cfg, d.ask, d.answers)
     service = d.answers.get("programme")
     if not has_bot_reply and d.step in ("ask", "suggest", "handover", "wrap_up") \
@@ -122,8 +121,14 @@ def decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
     return d
 
 
-def _has_intent(a: dict) -> bool:
-    return a.get("programme") not in (None, S.UNSURE) and not a.get("opted_out") and not a.get("minor")
+def _status(cfg: dict, a: dict, u: Understood) -> str:
+    """Interested: named a job or course, listed or not. Qualified: meets its must-haves and wants a call."""
+    programme = a.get("programme")
+    if programme in (None, S.UNSURE) or a.get("opted_out") or a.get("minor"):
+        return "in_progress"
+    met = S.definition(cfg, programme) is not None and S.qualifies(cfg, programme, a)[0] == "met"
+    wants_call = a.get("agrees_to_call") is True or u.escalate == "asks_human"
+    return "qualified" if met and wants_call and a.get("consent") is not False else "interested"
 
 
 def _decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,

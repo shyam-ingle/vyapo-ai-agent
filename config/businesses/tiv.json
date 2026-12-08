@@ -185,9 +185,17 @@
         "rule": "Everything not yet decided, including leads who have gone quiet. Silence alone is never junk.",
         "action": "Keep asking the trip questions."
       },
+      "interested": {
+        "rule": "Names a tour.",
+        "action": "Keep asking the trip questions."
+      },
       "qualified": {
-        "rule": "Tour chosen (or open to suggestions), travel time and number of travellers known.",
-        "action": "Ask for a call and hand over to a travel expert."
+        "rule": "Tour, travel time and travellers known, and agrees to a call.",
+        "action": "Hand over to a travel expert."
+      },
+      "confirmed": {
+        "rule": "Booked and paid. Set by a person in the panel.",
+        "action": "No agent action."
       },
       "junk": {
         "rule": "Spam, abuse, wrong number, vendor, job seeker, test entry, or clearly unrelated.",

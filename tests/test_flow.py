@@ -1,4 +1,7 @@
 """The service flow: choose a service, check education, suggest another or pass to the team. No real model."""
+import json
+from pathlib import Path
+from packs.edtech import validate_config
 import pytest
 
 from core.llm import LLMError
@@ -63,7 +66,7 @@ def test_every_service_reaches_handover(programme):
 def test_nurse_variant_follows_the_german_level():
     chat = Chat()
     chat.turn(programme="nurse", slots={"nursing_qualification": "GNM", "german_level": "A2"})
-    assert chat.answers["programme"] == "nurse_training" and chat.result == "qualified"
+    assert chat.answers["programme"] == "nurse_training" and chat.result == "interested"
 
 
 def test_wrong_education_suggests_another_and_yes_starts_it():
@@ -74,7 +77,7 @@ def test_wrong_education_suggests_another_and_yes_starts_it():
     reply = chat.turn(slots={"education": "dental"})
     assert chat.d.step == "suggest" and "Dentist jobs in Germany" in reply
     chat.turn(slots={"accept_suggestion": True})
-    assert chat.answers["programme"] == "dentist" and chat.d.ask == "german_level" and chat.result == "qualified"
+    assert chat.answers["programme"] == "dentist" and chat.d.ask == "german_level" and chat.result == "interested"
 
 
 def test_two_suggestions_and_the_lead_picks_one():
@@ -103,7 +106,7 @@ def test_declined_suggestion_goes_to_the_team():
     chat = Chat()
     chat.turn(programme="dentist", slots={"education": "nursing"})
     chat.turn(slots={"accept_suggestion": False})
-    assert chat.d.step == "not_met" and chat.result == "qualified"
+    assert chat.d.step == "not_met" and chat.result == "interested"
 
 
 def test_naming_a_different_service_instead_of_the_suggestion():
@@ -212,3 +215,15 @@ def test_the_ai_introduction_is_not_repeated_after_the_web_welcome(greeting, int
                       llm=Broken(), greeting=greeting)
     reply = run_turn(ctx).reply
     assert ("AI assistant" in reply) is introduces and "BPT or MPT" in reply
+
+
+def test_requirements_met_and_a_call_agreed_makes_a_lead_qualified():
+    from packs.edtech import decide as D, understand as U
+    cfg = json.loads((Path(__file__).resolve().parent.parent / "config/businesses/mindbiz.json").read_text())["pack"]
+    cfg = validate_config(cfg)
+    known = {"programme": "physiotherapist", "education": "physio", "physio_degree": "BPT", "degree_status": "passed"}
+    status = lambda extra, **said: D.decide(cfg, {**known, **extra}, U.parse(said, cfg), True, True, "interested").result
+    assert status({}) == "interested"
+    assert status({"agrees_to_call": True}) == "qualified"
+    assert status({}, escalate="asks_human") == "qualified"
+    assert status({"agrees_to_call": False}) == "interested"

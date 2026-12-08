@@ -161,6 +161,36 @@ class BizStore:
             "SELECT * FROM leads WHERE biz_id = ? AND contact_id = ?", (self.biz_id, contact_id)
         ).fetchone()
 
+    # Conversions API events
+    def add_capi_event(self, lead_id: int, event_name: str, event_time: int, value: float | None = None) -> None:
+        """Does nothing if this lead already has this event."""
+        self.conn.execute(
+            "INSERT OR IGNORE INTO capi_events (biz_id, lead_id, event_name, event_time, value, created_at) "
+            "VALUES (?,?,?,?,?,?)", (self.biz_id, lead_id, event_name, event_time, value, now()))
+
+    def due_capi_events(self, tried_before: int, limit: int = 20) -> list[sqlite3.Row]:
+        return self.conn.execute(
+            "SELECT e.*, l.ctwa_clid FROM capi_events e JOIN leads l ON l.biz_id = e.biz_id AND l.lead_id = e.lead_id "
+            "WHERE e.biz_id = ? AND e.status = 'pending' AND e.last_attempt_at <= ? ORDER BY e.event_time LIMIT ?",
+            (self.biz_id, tried_before, limit)).fetchall()
+
+    def claim_capi_event(self, lead_id: int, event_name: str, attempts: int, at: int) -> bool:
+        """Count the attempt before making it. False means someone else is sending this one."""
+        return self.conn.execute(
+            "UPDATE capi_events SET attempts = ?, last_attempt_at = ? "
+            "WHERE biz_id = ? AND lead_id = ? AND event_name = ? AND status = 'pending' AND attempts = ?",
+            (attempts + 1, at, self.biz_id, lead_id, event_name, attempts)).rowcount == 1
+
+    def finish_capi_event(self, lead_id: int, event_name: str, status: str, error: str = "") -> None:
+        self.conn.execute(
+            "UPDATE capi_events SET status = ?, error = ? WHERE biz_id = ? AND lead_id = ? AND event_name = ?",
+            (status, error[:500], self.biz_id, lead_id, event_name))
+
+    def capi_events_of(self, lead_id: int) -> list[sqlite3.Row]:
+        return self.conn.execute(
+            "SELECT event_name, status, error, event_time, last_attempt_at FROM capi_events "
+            "WHERE biz_id = ? AND lead_id = ? ORDER BY event_time", (self.biz_id, lead_id)).fetchall()
+
     def get_lead_by_contact(self, contact_id: int) -> sqlite3.Row | None:
         return self.conn.execute(
             "SELECT * FROM leads WHERE biz_id = ? AND contact_id = ?", (self.biz_id, contact_id)

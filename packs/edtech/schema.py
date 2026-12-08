@@ -5,9 +5,10 @@ given yet is null; the pipeline must treat null as "not confirmed" and never fil
 """
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from core.statuses import STATUSES
 from packs.edtech.understand import TOPICS
 
-RESULTS = ("in_progress", "qualified", "junk")  # the same three the core and the admin panel use
+RESULTS = STATUSES
 
 
 class _Strict(BaseModel):

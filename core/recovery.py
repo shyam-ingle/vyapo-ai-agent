@@ -13,7 +13,7 @@ import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
-from core import pipeline
+from core import capi, pipeline
 from core.db import connect_for
 from core.store import BizStore
 
@@ -52,6 +52,7 @@ def _pending(settings) -> list[tuple]:
 
 def recover(app) -> int:
     """Run one pass. Returns how many turns were started. Never raises."""
+    send_events(app)
     if getattr(app.state, "llm", None) is None:      # the agent is off: nothing to answer with
         return 0
     try:
@@ -64,6 +65,19 @@ def recover(app) -> int:
     for job in jobs:      # one at a time: no burst of model calls
         pipeline.run_job(app, *job)
     return len(jobs)
+
+
+def send_events(app) -> None:
+    """Meta events still owed from before the restart. Never raises."""
+    try:
+        conn = connect_for(app.state.settings)
+        try:
+            for biz in conn.execute("SELECT biz_id FROM businesses WHERE status = 'active'").fetchall():
+                capi.send_pending(conn, getattr(app.state, "capi", None), biz["biz_id"])
+        finally:
+            conn.close()
+    except Exception:  # noqa: BLE001
+        log.exception("could not look for unsent Meta events")
 
 
 @asynccontextmanager

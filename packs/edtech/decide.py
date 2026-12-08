@@ -1,6 +1,7 @@
 """Decide: all rules are code. The model never chooses the result, the next question or a handover."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
+from core import adtext
 from packs.edtech import slots as S
 from packs.edtech.understand import Understood
 
@@ -26,6 +27,12 @@ class Decision:
 
 def _facts(programme: str | None, cfg: dict) -> dict:
     return next((p.get("facts", {}) for p in cfg["programmes"] if p["id"] == programme), {})
+
+
+def _acknowledge(d: Decision, label: str) -> None:
+    """The first reply thanks them for what they came about."""
+    d.lines = [f"Thank you for your interest in {label}.", *d.lines]
+    d.notes = [*d.notes, "Open with that thank-you (after saying you are the AI assistant), in the lead's language."]
 
 
 def _topic_lines(topic: str | None, cfg: dict, programme: str | None = None) -> tuple[list, list, bool]:
@@ -101,13 +108,17 @@ def _material(programme: str, cfg: dict) -> tuple[list, list, str]:
 
 
 def decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
-           has_bot_reply: bool, result: str) -> Decision:
-    d = _decide(cfg, answers, u, contact_has_name, has_bot_reply, result)
+           has_bot_reply: bool, result: str, ad_text: str = "") -> Decision:
+    d = _decide(cfg, answers, u, contact_has_name, has_bot_reply, result, ad_text)
     # The status shows intent: naming a job or course is enough, listed or not. It is set after the flow, which
     # still uses the must-haves to decide what to ask, send and hand over.
     if d.result == "in_progress" and _has_intent(d.answers):
         d.result = "qualified"
     d.question = S.question(cfg, d.ask, d.answers)
+    service = d.answers.get("programme")
+    if not has_bot_reply and d.step in ("ask", "suggest", "handover", "wrap_up") \
+            and (S.definition(cfg, service) or service in cfg.get("groups", {})):
+        _acknowledge(d, S.label(cfg, service))
     return d
 
 
@@ -116,7 +127,7 @@ def _has_intent(a: dict) -> bool:
 
 
 def _decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
-            has_bot_reply: bool, result: str) -> Decision:
+            has_bot_reply: bool, result: str, ad_text: str) -> Decision:
     human = cfg["handover"].get("human_contact")
     a = dict(answers)
     a.update(S.implied(cfg, u.slots))
@@ -162,6 +173,11 @@ def _decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
     if result == "junk":
         d.result = "in_progress"
         a.pop("result_reason", None)
+
+    # No service yet and none named: take the one their ad is about. "Not sure" says less than the ad.
+    from_ad = adtext.match(ad_text, cfg.get("ad_keywords", {}))
+    if from_ad and not a.get("programme") and u.programme in (None, S.UNSURE):
+        u = replace(u, programme=from_ad)
 
     asked_about = S.resolve_programme(cfg, u.programme, a)
     topic_lines, topic_notes, cannot_answer = _topic_lines(u.topic, cfg, asked_about)

@@ -867,6 +867,18 @@
         ]
       }
     },
+    "ad_keywords": {
+      "nurse": ["nurse", "nurses", "nursing", "नर्स", "नर्सिंग"],
+      "physiotherapist": ["physiotherapist", "physiotherapists", "physiotherapy", "physio", "फिजियोथेरेपी", "फिजियोथेरेपिस्ट"],
+      "dentist": ["dentist", "dentists", "dental", "डेंटिस्ट"],
+      "civil_engineer": ["civil engineer", "civil engineers", "civil engineering", "सिविल इंजीनियर"],
+      "study": ["study in europe", "study in germany"],
+      "bachelors": ["bachelor", "bachelors"],
+      "masters": ["masters", "master's", "master’s"],
+      "vocational_dual": ["ausbildung", "dual study"],
+      "job_search_visa": ["opportunity card", "chancenkarte", "job seeker visa", "job search visa"],
+      "language_course": ["german course", "german courses", "german classes", "german language course", "french course", "french courses", "french classes", "learn german", "learn french"]
+    },
     "service_options": [
       "nurse",
       "physiotherapist",

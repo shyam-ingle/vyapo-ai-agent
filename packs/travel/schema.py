@@ -61,6 +61,7 @@ class Package(_Strict):
     name: str                              # for the model: what this tour is
     label: str                             # what the lead is told the tour is called
     ad_ids: list[str] = []                 # Meta ad IDs that promote this tour; a lead from one starts here
+    ad_keywords: list[str] = []            # words in an ad's headline or body that mean this tour
     facts: dict[str, str | None] = {}      # approved answers by question topic; null = not given yet
     materials: dict[str, str | None] = {}  # links shared once the lead qualifies; null = not given yet
     sales_phone: str | None = None         # the number a lead for this tour is given; null = the business number

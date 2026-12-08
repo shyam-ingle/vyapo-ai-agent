@@ -1,6 +1,7 @@
 """Decide: all rules are code. The model never chooses the result, the next question or a handover."""
 from dataclasses import dataclass, field
 
+from core import adtext
 from packs.travel.schema import OTHER, UNSURE
 from packs.travel.understand import Understood
 
@@ -30,8 +31,12 @@ def package(cfg: dict, package_id: str | None) -> dict | None:
     return next((p for p in cfg["packages"] if p["id"] == package_id), None)
 
 
-def package_for_ad(cfg: dict, ad_id: str) -> str | None:
-    return next((p["id"] for p in cfg["packages"] if ad_id and ad_id in p["ad_ids"]), None)
+def package_for_ad(cfg: dict, ad_id: str, ad_text: str = "") -> str | None:
+    """The tour an ad promotes: by its ID, else by the tour named in its words. Two tours named means neither."""
+    by_id = next((p["id"] for p in cfg["packages"] if ad_id and ad_id in p["ad_ids"]), None)
+    if by_id:
+        return by_id
+    return adtext.match(ad_text, {p["id"]: p.get("ad_keywords", []) for p in cfg["packages"]})
 
 
 def human_phone(cfg: dict, package_id: str | None) -> str | None:
@@ -59,6 +64,12 @@ def _add_note(a: dict, note: str) -> None:
     have = a.get("open_questions", "")
     if note not in have:
         a["open_questions"] = f"{have}; {note}" if have else note
+
+
+def _acknowledge(d: Decision, label: str) -> None:
+    """The first reply thanks them for what they came about."""
+    d.lines = [f"Thank you for your interest in {label}.", *d.lines]
+    d.notes = [*d.notes, "Open with that thank-you (after saying you are the AI assistant), in the lead's language."]
 
 
 def _topic_lines(cfg: dict, topic: str | None, package_id: str | None) -> tuple[list, list, bool]:
@@ -96,16 +107,18 @@ def _materials(cfg: dict, package_id: str | None) -> tuple[list, list, str]:
 
 
 def decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool, has_bot_reply: bool,
-           result: str, ad_id: str = "") -> Decision:
-    d = _decide(cfg, answers, u, contact_has_name, has_bot_reply, result, ad_id)
+           result: str, ad_id: str = "", ad_text: str = "") -> Decision:
+    d = _decide(cfg, answers, u, contact_has_name, has_bot_reply, result, ad_id, ad_text)
     d.question = question(cfg, d.ask, d.answers)
+    if not has_bot_reply and d.step in ("ask", "handover") and package(cfg, d.answers.get("package")):
+        _acknowledge(d, label(cfg, d.answers["package"]))
     if d.share_human and not d.phone:      # no number to give yet: the team still sees the chat
         d.share_human = False
     return d
 
 
 def _decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool, has_bot_reply: bool,
-            result: str, ad_id: str) -> Decision:
+            result: str, ad_id: str, ad_text: str) -> Decision:
     a = {**answers, **u.slots}
     d = Decision(step="ask", answers=a, result=result, phone=human_phone(cfg, a.get("package")))
 
@@ -141,11 +154,14 @@ def _decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool, has
         a.pop("result_reason", None)
 
     # The tour: what they say now, else what they said before, else the ad they came from.
-    # "Not sure" never undoes a tour already chosen.
-    if u.package and not (u.package == UNSURE and a.get("package")):
+    # "Not sure" never undoes a tour already chosen, and says less than the ad they came from.
+    from_ad = None if a.get("package") else package_for_ad(cfg, ad_id, ad_text)
+    if u.package and u.package != UNSURE:
         a["package"] = u.package
-    elif not a.get("package") and package_for_ad(cfg, ad_id):
-        a["package"], a["package_source"] = package_for_ad(cfg, ad_id), "ad"
+    elif from_ad:
+        a["package"], a["package_source"] = from_ad, "ad"
+    elif u.package and not a.get("package"):
+        a["package"] = u.package
     d.phone = human_phone(cfg, a.get("package"))
 
     d.lines, d.notes, cannot = _topic_lines(cfg, u.topic, a.get("package"))
@@ -167,7 +183,7 @@ def _decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool, has
         else:
             d.step, d.ask, d.why = "ask_package", "package", "tour unknown"
         return d
-    if u.unclear and not u.topic and not u.slots and not u.package:
+    if u.unclear and has_bot_reply and not u.topic and not u.slots and not u.package:
         d.step, d.share_human, d.why = "human_number", True, "unclear"
         return d
     if a["package"] == OTHER and not a.get("destination"):

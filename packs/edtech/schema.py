@@ -150,6 +150,7 @@ class EdtechConfig(_Strict):
     slots: dict[str, Slot]
     service_question: str
     service_options: list[str] = []     # what 1, 2, 3... in service_question stand for
+    ad_keywords: dict[str, list[str]] = {}   # words in an ad's headline or body that mean this service
     closing_questions: list[str] = Field(min_length=1)
     groups: dict[str, Group] = {}
     suggestions: dict[str, Suggestion] = {}
@@ -190,6 +191,8 @@ class EdtechConfig(_Strict):
         wrong = set(self.service_options) - services - set(self.groups) - {"other", "unsure"}
         if wrong:
             raise ValueError(f"service_options for unknown services: {sorted(wrong)}")
+        if set(self.ad_keywords) - services - set(self.groups):
+            raise ValueError(f"ad_keywords for unknown services: {sorted(set(self.ad_keywords) - services - set(self.groups))}")
         offered = {s for x in self.suggestions.values() for s in x.services}
         if offered - services:
             raise ValueError(f"suggestions for unknown services: {sorted(offered - services)}")

@@ -57,6 +57,7 @@
         "name": "Pilibhit Tiger Reserve wildlife tour (Uttar Pradesh)",
         "label": "the Pilibhit Tiger Reserve tour",
         "ad_ids": [],
+        "ad_keywords": ["pilibhit", "पीलीभीत", "पिलीभीत"],
         "facts": {
           "price": null,
           "itinerary": null,
@@ -79,6 +80,7 @@
         "name": "Jim Corbett National Park wildlife tour (Uttarakhand)",
         "label": "the Jim Corbett tour",
         "ad_ids": [],
+        "ad_keywords": ["corbett", "कॉर्बेट", "कार्बेट"],
         "facts": {
           "price": null,
           "itinerary": null,

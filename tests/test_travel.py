@@ -12,6 +12,7 @@ from core.db import connect, migrate
 from core.store import BizStore
 from packs.travel import check, compose, decide, understand, validate_config
 from tests.fakes import FakeLLM
+from tests.conftest import payload, post
 from tests.test_admin_api import PW, FakeSender
 
 CONFIG = json.loads((Path(__file__).resolve().parent.parent / "config/businesses/tiv.json").read_text())
@@ -32,15 +33,16 @@ def pack_with(**phones) -> dict:
 class Chat:
     """Drives Decide turn by turn and requires every fixed reply to pass the check."""
 
-    def __init__(self, pack=PACK, ad_id=""):
+    def __init__(self, pack=PACK, ad_id="", ad_text=""):
         self.pack, self.ad_id = pack, ad_id
+        self.ad_text = ad_text
         self.answers, self.result, self.first, self.d = {}, "in_progress", True, None
 
     def turn(self, text="", **model_output):
         u = understand.menu_choice(self.pack, self.answers, text)
         u = understand.Understood(package=u[0], picked=u[1]) if u else understand.parse(model_output, self.pack)
         assert not u.rejected, u.rejected
-        self.d = d = decide.decide(self.pack, self.answers, u, False, not self.first, self.result, self.ad_id)
+        self.d = d = decide.decide(self.pack, self.answers, u, False, not self.first, self.result, self.ad_id, self.ad_text)
         reply = compose.fallback(self.pack, d, self.first, "")
         assert check.check_reply(reply, d, self.pack, text, self.first) == [], reply
         self.answers, self.result, self.first = {**d.answers, "_last_asked": d.ask}, d.result, False
@@ -134,6 +136,27 @@ def test_prefilled_ad_text_picks_the_tour():
     chat = Chat()
     chat.turn("I'm interested in the Pilibhit safari", package="pilibhit")
     assert chat.d.ask == "travel_month"
+
+
+@pytest.mark.parametrize("model_output", [{}, {"unclear": True}, {"package": "unsure"}])
+def test_ad_words_pick_the_tour_without_an_ad_id(model_output):
+    chat = Chat(ad_text="Jim Corbett safari\nBook your weekend in the jungle")
+    chat.turn("Hi, can I get more info?", **model_output)
+    d = chat.d
+    assert d.answers["package"] == "corbett" and d.ask == "travel_month"
+
+
+def test_what_the_lead_says_beats_the_ad():
+    chat = Chat(ad_text="Corbett safari")
+    chat.turn("Pilibhit please", package="pilibhit")
+    assert chat.d.answers["package"] == "pilibhit"
+
+
+@pytest.mark.parametrize("ad_text", ["Pilibhit or Corbett, you choose", "Tiger safaris in India", ""])
+def test_ad_that_names_no_single_tour_asks(ad_text):
+    chat = Chat(ad_text=ad_text)
+    chat.turn("Hi")
+    assert chat.d.ask == "package"
 
 
 def test_not_sure_keeps_a_chosen_tour():
@@ -255,3 +278,16 @@ def test_web_chat_turns_through_the_pipeline(app):
     lead = s.get_lead_by_contact(conv["contact_id"])
     answers = json.loads(lead["answers_json"])
     assert lead["result"] == "qualified" and answers["package"] == "corbett" and answers["adults"] == 3
+
+
+def test_ad_words_reach_the_pack_from_a_whatsapp_message(settings, db, monkeypatch):
+    monkeypatch.setenv("WA_APP_SECRET_TIV", "secret-tiv")
+    monkeypatch.setenv("WA_TOKEN_TIV", "tok")
+    app = create_app(settings)
+    app.state.sender, app.state.llm = FakeSender(), FakeLLM([{}], compose=["x"])
+    conn = connect(settings.db_path)
+    businesses.create_business(conn, "tiv", "The Indian Voyage", "travel", "PID_TIV", CONFIG)
+    ref = {"source_type": "ad", "source_id": "999", "headline": "Corbett safari", "body": "Weekend trips"}
+    assert post(TestClient(app), payload("PID_TIV", "9190000", "wamid.1", referral=ref), "secret-tiv").status_code == 200
+    answers = json.loads(conn.execute("SELECT answers_json FROM leads WHERE biz_id = 'tiv'").fetchone()[0])
+    assert answers["package"] == "corbett"

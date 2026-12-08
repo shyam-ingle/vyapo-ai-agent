@@ -8,7 +8,7 @@ A travel agency specialising in wildlife tours. Trust points the agent may state
 
 ## How a chat runs
 
-1. **Which tour.** Taken from, in order: what the lead says (including the ad's prefilled message), the ad they clicked (`ad_ids` on each package), or a numbered list: 1) Pilibhit, 2) Corbett, 3) another wildlife tour or not sure. A named place we do not list ("other") is asked for and recorded in `destination`; the chat continues.
+1. **Which tour.** Taken from, in order: what the lead says (including the ad's prefilled message), the ad they clicked (`ad_ids` on each package, else the tour named in the ad's headline or body, matched on `ad_keywords`), or a numbered list: 1) Pilibhit, 2) Corbett, 3) another wildlife tour or not sure. A named place we do not list ("other") is asked for and recorded in `destination`; the chat continues.
 2. **Trip questions**, one at a time, skipping anything already said: travel month or dates, adults, children, starting city, stay type (budget, comfort or luxury).
 3. **Qualified** once the tour is chosen (or the lead is open to suggestions), and travel time and number of adults are known.
 4. **Closing:** name (if WhatsApp did not give it), may our travel expert call you, a good time for the call. Then handover: the bot pauses and a person takes the chat in the panel. A lead who declines a call is still handed over, to continue on chat.
@@ -28,7 +28,7 @@ Each package has its own `sales_phone`; when it is null the business default (`h
 
 ## What changed in the core
 
-`TurnContext` now carries `ad_id` (the Click-to-WhatsApp ad the lead came from). Industry-neutral; edtech ignores it.
+`TurnContext` carries `ad_id` (the Click-to-WhatsApp ad the lead came from) and `ad_text` (its headline and body, as Meta sends them). Industry-neutral; edtech ignores both.
 
 ## Still missing from the client
 

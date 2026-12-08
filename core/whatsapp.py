@@ -49,6 +49,12 @@ def only_number(payload: dict, phone_number_id: str) -> dict:
     return {**payload, "entry": entries}
 
 
+def ad_text(msg: dict) -> str:
+    """The words of the ad or post the lead wrote from: Meta sends them with that message."""
+    ref = msg.get("referral") or {}
+    return "\n".join(str(ref[k]) for k in ("headline", "body") if ref.get(k))[:1000]
+
+
 def _text_of(msg: dict) -> str:
     t = msg.get("type", "")
     if t == "text":

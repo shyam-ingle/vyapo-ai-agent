@@ -8,7 +8,7 @@ import logging
 import time
 from dataclasses import dataclass, field
 
-from core import businesses, channels, outbound, packs
+from core import businesses, channels, outbound, packs, whatsapp
 from core.budget import CappedLLM
 from core.db import connect_for, now
 from core.locks import conversation_lock
@@ -34,6 +34,7 @@ class TurnContext:
     llm: object
     greeting: str = ""         # a welcome the lead has already read that is not in `history` (web chat page)
     ad_id: str = ""            # the Click-to-WhatsApp ad the lead came from, if any
+    ad_text: str = ""          # that ad's headline and body, if Meta sent them
 
 
 @dataclass
@@ -142,9 +143,12 @@ def run(conn, sender, llm, biz_id: str, conversation_id: int, message_id: int, t
         history = [(_role(m), m["text"]) for m in recent if m["text"] and m["message_id"] <= (last_out["message_id"] if last_out else 0)][-HISTORY:]
         first_reply = not any(_role(m) == "bot" for m in recent)
         greeting = config.web.welcome_message if first_reply and contact["channel"] == channels.WEB else ""
+        ad_text = next((t for m in reversed(recent) if m["direction"] == "in"
+                        for t in [whatsapp.ad_text(json.loads(m["raw_json"] or "{}"))] if t), "")
         ctx = TurnContext(biz_id=biz_id, business_name=biz["name"], channel=contact["channel"], pack_config=config.pack,
                           answers=answers, result=lead["result"], contact_name=contact["name"] or "", history=history,
                           new_text=new_text, first_reply=first_reply, greeting=greeting, ad_id=lead["ad_id"] or "",
+                          ad_text=ad_text,
                           llm=CappedLLM(llm, store, config.daily_model_calls))
         out: TurnOutcome = pack.run_turn(ctx)
         detail = {**out.detail, "user_message": new_text, "state_before": {"active_flow": "lead", "slots": {"lead": answers}}}

@@ -11,7 +11,8 @@ def run_turn(ctx: TurnContext) -> TurnOutcome:
     history = [("bot", ctx.greeting), *ctx.history] if ctx.greeting else ctx.history
     introduce = ctx.first_reply and "ai assistant" not in ctx.greeting.lower()     # say it once, not twice
     u = understand.understand(ctx.llm, cfg, ctx.answers, history, ctx.new_text)
-    d = decide.decide(cfg, ctx.answers, u, bool(ctx.contact_name), not ctx.first_reply, ctx.result, ctx.ad_id)
+    d = decide.decide(cfg, ctx.answers, u, bool(ctx.contact_name), not ctx.first_reply, ctx.result, ctx.ad_id,
+                      ctx.ad_text)
     if ctx.first_reply and not introduce:
         d.notes = [*d.notes, "They have already been greeted and told you are an AI assistant. Do not greet or introduce yourself again."]
     said = ctx.new_text

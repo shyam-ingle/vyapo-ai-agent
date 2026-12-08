@@ -9,7 +9,7 @@ Last updated: 2026-12-07
 - Decided: one Meta app (`vyapo`) owned by Growth Panda serves all clients. Each client keeps their own WhatsApp account, number and billing, and shares the account with Growth Panda as a partner.
 - Done: the app moved from Mindbiz's portfolio (Eurocareer Info) to Growth Panda.
 - Working again (2026-12-07, 22:29 IST): inbound, panel reply and delivery reports for Mindbiz with the app under Growth Panda. The Growth Panda system user needs, for each client: the app, the client's WhatsApp account **and** the client's messaging account (without the last, sending fails with Meta error 10).
-- Open: confirm an AI reply with the panel's AI switch on; then Growth Panda business verification and App Review before onboarding another client.
+- Open: confirm an AI reply with the panel's AI switch on; then Growth Panda App Review before onboarding another client. Growth Panda's business is verified (owner, 2026-12-08).
 
 ## Fhelios name, website and intent status (2026-12-08, built, not yet live)
 
@@ -17,6 +17,11 @@ Last updated: 2026-12-07
 - Owner's decision: a lead is Qualified once they name a job or course (edtech). Questions, links and handover still follow the must-haves. The two tests that expected the old status were updated with the owner's approval.
 - Go-live order: deploy the code first, then `set-config` for `mindbiz` in Supabase (the old code rejects the new `website` field).
 - The language course fee link is now https://www.fhelios.com/services/german-a1. Open: the WhatsApp display name still shows the old name.
+
+## Bundled webhooks and new logo (2026-12-08)
+
+- A webhook carrying more than one phone number is now split: each business gets and records only its own part. Before, the whole request was dropped. If one part fails, Meta is asked to resend (500).
+- New Vyapo logo (chat bubble with a V, "Lead assistant") on the splash screens, app icons and login screen.
 
 ## Copy Summary format (2026-12-08)
 

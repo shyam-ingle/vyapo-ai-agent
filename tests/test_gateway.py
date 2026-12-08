@@ -90,3 +90,31 @@ def test_failure_is_traced_and_meta_is_told_to_resend(client, conn, monkeypatch)
 def test_signature_helper_roundtrip():
     sig = whatsapp.sign("k", b"abc")
     assert whatsapp.verify_signature("k", b"abc", sig) and not whatsapp.verify_signature("k", b"abd", sig)
+
+
+def bundled(*parts):
+    return {"entry": [e for part in parts for e in part["entry"]]}
+
+
+def test_two_numbers_in_one_request_reach_their_own_business(client, conn, monkeypatch):
+    monkeypatch.setenv("WA_SECRET_BETA", "secret-alpha")      # one Meta app signs the whole request
+    r = post(client, bundled(payload("PID_A", "9111", "wamid.a", text="for alpha"),
+                             payload("PID_B", "9222", "wamid.b", text="for beta")), "secret-alpha")
+    assert r.status_code == 200 and r.json()["results"] == ["stored", "stored"]
+    for biz, mine, other in (("alpha", "for alpha", "for beta"), ("beta", "for beta", "for alpha")):
+        s = BizStore(conn, biz)
+        assert [m["text"] for m in s.list_messages(s.list_conversations()[0]["conversation_id"])] == [mine]
+        audit = conn.execute("SELECT payload_json FROM webhook_audit WHERE biz_id = ?", (biz,)).fetchone()[0]
+        assert mine in audit and other not in audit
+
+
+def test_bundled_unknown_number_does_not_stop_the_known_one(client, conn):
+    r = post(client, bundled(payload("PID_X", "9333", "wamid.x"), payload("PID_A", "9111", "wamid.a")), "secret-alpha")
+    assert r.status_code == 200 and r.json()["results"] == ["stored"]
+
+
+def test_bundled_part_that_fails_asks_meta_to_resend_and_keeps_the_rest(client, conn):
+    r = post(client, bundled(payload("PID_A", "9111", "wamid.a"), payload("PID_B", "9222", "wamid.b")), "secret-alpha")
+    assert r.status_code == 500 and r.json()["results"] == ["stored", "error"]
+    assert BizStore(conn, "beta").list_conversations() == []
+    assert len(BizStore(conn, "alpha").list_conversations()) == 1

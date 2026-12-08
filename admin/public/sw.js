@@ -1,5 +1,5 @@
 // Service Worker for Vyapo Admin PWA
-const CACHE_NAME = 'vyapo-admin-v3';
+const CACHE_NAME = 'vyapo-admin-v4';
 const STATIC_ASSETS = [
     '/admin/',
     '/admin/index.html',

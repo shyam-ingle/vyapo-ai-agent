@@ -68,33 +68,52 @@ def _handle(settings: Settings, body: bytes, signature: str, jobs: list | None =
             return {"status": "invalid_json"}
 
         pids = whatsapp.phone_number_ids(payload)
-        pid = next(iter(pids)) if len(pids) == 1 else ""
-        biz = businesses.find_by_phone_number_id(conn, pid)
-        if biz is None:
-            _audit(conn, None, pid, "ignored_unknown_number", f"{len(pids)} number(s) in payload", body)
-            return {"status": "ignored_unknown_number"}
-        biz_id = biz["biz_id"]
+        if len(pids) < 2:
+            return _handle_number(conn, settings, next(iter(pids), ""), payload, body, body, signature, jobs)
 
-        config_version, config = businesses.get_config(conn, biz_id)
-        secret = os.getenv(config.whatsapp.app_secret_env, "")
-        if secret:
-            if not whatsapp.verify_signature(secret, body, signature):
-                _audit(conn, biz_id, pid, "invalid_signature", "", body)
-                raise HTTPException(status_code=403, detail="Invalid webhook signature")
-        elif settings.allow_unsigned_webhooks:
-            pass  # dev only
-        else:
-            _audit(conn, biz_id, pid, "missing_secret", config.whatsapp.app_secret_env, body)
-            raise HTTPException(status_code=503, detail="Webhook secret not configured")
-
-        messages = whatsapp.inbound_messages(payload)
-        results = [store_inbound(conn, biz_id, config_version, _to_inbound(m)) for m in messages]
-        if jobs is not None:
-            jobs.extend((biz_id, r) for r in results if r == "stored")
-        try:
-            _audit(conn, biz_id, pid, "ok" if messages else "no_messages", f"{len(messages)} message(s)", body)
-        except Exception:  # noqa: BLE001  the messages are saved; a missing audit row must not stop their replies
-            log.exception("could not write the webhook audit for %s", biz_id)
+        # Meta bundled several numbers into one request. Each business gets, and has recorded, only its own part.
+        # The signature covers the request as sent, so it is checked against the whole body.
+        results = []
+        for pid in sorted(pids):
+            part = whatsapp.only_number(payload, pid)
+            try:
+                out = _handle_number(conn, settings, pid, part, json.dumps(part).encode(), body, signature, jobs)
+                results += out.get("results", [])
+            except Exception:  # noqa: BLE001  one business's problem must not lose another's messages
+                log.exception("could not handle phone number %s in a bundled webhook", pid)
+                results.append("error")          # answered with 500: Meta sends it again, saved ones are duplicates
         return {"status": "ok", "results": results}
     finally:
         conn.close()
+
+
+def _handle_number(conn, settings: Settings, pid: str, payload: dict, record: bytes, signed: bytes, signature: str,
+                   jobs: list | None) -> dict:
+    """One phone number's webhook. `record` is what goes in the audit, `signed` what Meta signed."""
+    biz = businesses.find_by_phone_number_id(conn, pid)
+    if biz is None:
+        _audit(conn, None, pid, "ignored_unknown_number", f"{1 if pid else 0} number(s) in payload", record)
+        return {"status": "ignored_unknown_number"}
+    biz_id = biz["biz_id"]
+
+    config_version, config = businesses.get_config(conn, biz_id)
+    secret = os.getenv(config.whatsapp.app_secret_env, "")
+    if secret:
+        if not whatsapp.verify_signature(secret, signed, signature):
+            _audit(conn, biz_id, pid, "invalid_signature", "", record)
+            raise HTTPException(status_code=403, detail="Invalid webhook signature")
+    elif settings.allow_unsigned_webhooks:
+        pass  # dev only
+    else:
+        _audit(conn, biz_id, pid, "missing_secret", config.whatsapp.app_secret_env, record)
+        raise HTTPException(status_code=503, detail="Webhook secret not configured")
+
+    messages = whatsapp.inbound_messages(payload)
+    results = [store_inbound(conn, biz_id, config_version, _to_inbound(m)) for m in messages]
+    if jobs is not None:
+        jobs.extend((biz_id, r) for r in results if r == "stored")
+    try:
+        _audit(conn, biz_id, pid, "ok" if messages else "no_messages", f"{len(messages)} message(s)", record)
+    except Exception:  # noqa: BLE001  the messages are saved; a missing audit row must not stop their replies
+        log.exception("could not write the webhook audit for %s", biz_id)
+    return {"status": "ok", "results": results}

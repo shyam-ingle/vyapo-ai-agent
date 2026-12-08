@@ -38,6 +38,17 @@ def phone_number_ids(payload: dict) -> set[str]:
     return out
 
 
+def only_number(payload: dict, phone_number_id: str) -> dict:
+    """The part of a webhook that belongs to one of our numbers."""
+    entries = []
+    for entry in payload.get("entry") or []:
+        changes = [c for c in entry.get("changes") or []
+                   if str(((c.get("value") or {}).get("metadata") or {}).get("phone_number_id")) == phone_number_id]
+        if changes:
+            entries.append({**entry, "changes": changes})
+    return {**payload, "entry": entries}
+
+
 def _text_of(msg: dict) -> str:
     t = msg.get("type", "")
     if t == "text":

@@ -1,7 +1,7 @@
 {
     "name": "Vyapo Admin",
     "short_name": "Vyapo",
-    "description": "Admin Dashboard for managing WhatsApp and web guest chats across hotels",
+    "description": "Admin dashboard for managing WhatsApp and web lead chats",
     "start_url": "/admin/",
     "scope": "/admin/",
     "display": "standalone",

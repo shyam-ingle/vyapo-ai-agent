@@ -2263,6 +2263,7 @@ async function fetchHistory(sessionId) {
 async function loadOlderHistory() {
   if (historyLoading || !hasMoreHistory || !activeSessionId) return;
   historyLoading = true;
+  const sessionId = activeSessionId;
   
   const container = document.getElementById('messages-container');
   const oldScrollHeight = container ? container.scrollHeight : 0;
@@ -2271,7 +2272,7 @@ async function loadOlderHistory() {
   renderMessages(activeHistory);
 
   try {
-    const url = new URL(`/admin/chat/${activeSessionId}`, window.location.origin);
+    const url = new URL(`/admin/chat/${sessionId}`, window.location.origin);
     if (adminUsername) url.searchParams.set('admin_username', adminUsername);
     url.searchParams.set('limit', '40');
     url.searchParams.set('offset', String(historyOffset));
@@ -2279,7 +2280,7 @@ async function loadOlderHistory() {
     const res = await fetch(url.toString());
     const data = await res.json();
 
-    if (activeSessionId !== data.session_id) return; // Switched session
+    if (activeSessionId !== sessionId) return; // Switched session
 
     const olderMessages = data.history || [];
     hasMoreHistory = data.has_more;

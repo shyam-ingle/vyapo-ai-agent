@@ -11,7 +11,7 @@ from typing import Iterator
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from core import auth, businesses, channels, outbound
+from core import auth, businesses, channels, outbound, packs
 from core.config import Settings
 from core.db import connect_for
 from core.sender import SendError, WindowClosed
@@ -328,7 +328,9 @@ def lead_brief(session_id: str, user=Depends(current_user), conn: sqlite3.Connec
     answers = json.loads(lead["answers_json"] or "{}")
     if answers:
         sections.append({"key": "answers", "title": "Answers", "rows": [[str(k), str(v)] for k, v in answers.items() if not str(k).startswith("_")]})
-    return {"sections": sections, "last_updated": lead["updated_at"], "degraded": False}
+    pack = packs.load_pack(_business(conn, store.biz_id)["pack_id"])
+    summary = pack.summary(businesses.get_config(conn, store.biz_id)[1].pack, answers)
+    return {"sections": sections, "summary": summary, "last_updated": lead["updated_at"], "degraded": False}
 
 
 def _trace_view(t) -> dict:

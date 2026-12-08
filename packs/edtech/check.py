@@ -95,7 +95,9 @@ def check_reply(text: str, d: Decision, cfg: dict, lead_text: str, first_reply: 
         problems.append("contains code")
     if any(e.rstrip(".").lower() not in approved for e in EMAIL.findall(text)):
         problems.append("email address not in approved information")
-    known_links = " ".join([approved, *d.allowed_urls]).lower()
+    contact = cfg["handover"].get("human_contact") or {}
+    site = [contact["website"]] if d.share_human and contact.get("website") else []
+    known_links = " ".join([approved, *d.allowed_urls, *site]).lower()
     if any(m.group(0).rstrip(".,)/").lower() not in known_links for m in BARE_LINK.finditer(text)):
         problems.append("link not in approved information")
 
@@ -108,7 +110,7 @@ def check_reply(text: str, d: Decision, cfg: dict, lead_text: str, first_reply: 
         if len(digits) >= 3 and digits not in allowed_nums:   # 1-2 digit numbers are things like "B2" or "4 lines"
             problems.append(f"number not in approved information: {n}")
             break
-    allowed_urls = {u.rstrip(".,)") for u in d.allowed_urls}
+    allowed_urls = {u.rstrip(".,)") for u in [*d.allowed_urls, *site]}
     for u in URL.findall(text):
         if u.rstrip(".,)") not in allowed_urls:
             problems.append("link not in approved information")

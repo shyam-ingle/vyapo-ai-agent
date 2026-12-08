@@ -47,7 +47,7 @@ def test_gaps_are_null_not_invented(cfg):
     assert items["nurse"] == {"brochure": None, "webinar_link": None, "webinar_date": None}
     # the one link the client gave is kept; every other material is still missing
     given = [(g, n, v) for g, d in items.items() for n, v in d.items() if v]
-    assert given == [("language_course", "fee_sheet", "https://mindbiz.net/german-language-course.html")]
+    assert given == [("language_course", "fee_sheet", "https://www.fhelios.com/services/german-a1")]
 
 
 def test_unconfirmed_paths_point_at_real_values(cfg):

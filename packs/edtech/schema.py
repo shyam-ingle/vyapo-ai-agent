@@ -118,6 +118,7 @@ class HumanContact(_Strict):
     phone: str                 # the number the agent gives a lead who needs a person
     share_when: list[str] = Field(min_length=1)
     mention_office_hours: bool = False   # Mindbiz: do not mention office hours when sharing the number
+    website: str | None = None  # given together with the number, for more details
 
 
 class Handover(_Strict):

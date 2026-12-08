@@ -103,8 +103,16 @@ def _material(programme: str, cfg: dict) -> tuple[list, list, str]:
 def decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
            has_bot_reply: bool, result: str) -> Decision:
     d = _decide(cfg, answers, u, contact_has_name, has_bot_reply, result)
+    # The status shows intent: naming a job or course is enough, listed or not. It is set after the flow, which
+    # still uses the must-haves to decide what to ask, send and hand over.
+    if d.result == "in_progress" and _has_intent(d.answers):
+        d.result = "qualified"
     d.question = S.question(cfg, d.ask, d.answers)
     return d
+
+
+def _has_intent(a: dict) -> bool:
+    return a.get("programme") not in (None, S.UNSURE) and not a.get("opted_out") and not a.get("minor")
 
 
 def _decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
@@ -125,7 +133,8 @@ def _decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
         return d
 
     # A person's number is offered only after two unclear messages in a row; the first one is simply asked again.
-    unclear_run = a.pop("_unclear", 0) + 1 if u.unclear else 0
+    before_run = a.pop("_unclear", 0)           # a clear message ends the run
+    unclear_run = before_run + 1 if u.unclear else 0
     if unclear_run:
         a["_unclear"] = unclear_run
 

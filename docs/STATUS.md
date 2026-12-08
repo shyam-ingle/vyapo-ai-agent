@@ -11,6 +11,17 @@ Last updated: 2026-12-07
 - Working again (2026-12-07, 22:29 IST): inbound, panel reply and delivery reports for Mindbiz with the app under Growth Panda. The Growth Panda system user needs, for each client: the app, the client's WhatsApp account **and** the client's messaging account (without the last, sending fails with Meta error 10).
 - Open: confirm an AI reply with the panel's AI switch on; then Growth Panda business verification and App Review before onboarding another client.
 
+## Fhelios name, website and intent status (2026-12-08, built, not yet live)
+
+- Leads see "Fhelios" instead of Mindbiz; `mindbiz` stays the internal ID. www.fhelios.com is added whenever the contact number is shared (`handover.human_contact.website`).
+- Owner's decision: a lead is Qualified once they name a job or course (edtech). Questions, links and handover still follow the must-haves. The two tests that expected the old status were updated with the owner's approval.
+- Go-live order: deploy the code first, then `set-config` for `mindbiz` in Supabase (the old code rejects the new `website` field).
+- The language course fee link is now https://www.fhelios.com/services/german-a1. Open: the WhatsApp display name still shows the old name.
+
+## Copy Summary format (2026-12-08)
+
+- Owner's choice: a short message for the sales team: name and phone, status and service, the lead's answers, why, and the note. No source or "came from", and no bookkeeping fields. Each pack provides `summary()`; shared formatting is in `core/summary.py`. The lead details panel is unchanged.
+
 ## Unclear messages (edtech pack, 2026-12-07)
 
 - Owner found the reply to "tell me info" robotic: the agent sent a phone number on the first unclear message. Now the first one is asked again; the number is shared after two unclear messages in a row. 308 tests pass with a fake model; wording not yet checked with the real model.

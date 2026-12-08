@@ -3229,21 +3229,18 @@ function renderLeadBrief() {
     ${body}`;
 }
 
-// Same sections as the panel, as WhatsApp-friendly text.
+// A short WhatsApp-friendly message for the sales team. The server picks the fields.
 function composeLeadSummaryText(entry, chat) {
   const phone = getDisplayName(chat);
-  const status = chat.lead_status ? chat.lead_status.replace(/_/g, ' ').toUpperCase() : 'NEW';
-  const lines = ['📋 *Lead Brief*', '', `*Phone:* ${phone}`, `*Status:* ${status}`];
-
-  buildBriefSections(entry).forEach(section => {
-    lines.push('', `*${section.title}*`);
-    if (section.rows) section.rows.forEach(([label, value]) => lines.push(`${label}: ${value}`));
-    else if (section.items) section.items.forEach(item => lines.push(`• ${item}`));
-    else lines.push(section.text);
-  });
-
-  if (chat.remark) lines.push('', `*Remark:* ${chat.remark}`);
-  lines.push('', '_Auto-generated via Vyapo Admin_');
+  const name = getGuestName(chat);
+  const status = chat.lead_status ? chat.lead_status.replace(/_/g, ' ') : 'new';
+  const summary = (entry && entry.data && entry.data.summary) || { service: '', rows: [] };
+  const lines = [
+    name ? `📋 *${name}*  |  ${phone}` : `📋 *${phone}*`,
+    [`*${status.charAt(0).toUpperCase()}${status.slice(1)}*`, summary.service].filter(Boolean).join(' · '),
+  ];
+  if (summary.rows.length) lines.push('', ...summary.rows.map(([label, value]) => `${label}: ${value}`));
+  if (chat.remark) lines.push(`Note: ${chat.remark}`);
   return lines.join('\n');
 }
 

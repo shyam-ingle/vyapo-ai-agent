@@ -19,3 +19,10 @@ def paused_reply(cfg: dict, answers: dict) -> tuple[str, dict] | None:
 def run_turn(ctx):
     from packs.edtech.agent import run_turn as _run
     return _run(ctx)
+
+
+def summary(cfg: dict, answers: dict) -> dict:
+    """What a sales person copies about this lead."""
+    from core.summary import build
+    name = next((p["name"] for p in cfg.get("programmes", []) if p["id"] == answers.get("programme")), None)
+    return build(answers, "programme", name)

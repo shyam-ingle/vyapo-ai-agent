@@ -55,4 +55,5 @@ def run_turn(ctx: TurnContext) -> TurnOutcome:
             detail["check"] = {"passed": False, "problems": problems, "fixed_reply_problems": left}
             return TurnOutcome(None, answers, d.result, True, detail)
     detail["check"] = {"passed": not problems, "problems": problems, "reply_from": used}
+    reply = compose.with_website(cfg, d, reply)          # added by code, so it is there even if the model left it out
     return TurnOutcome(reply, answers, d.result, d.pause, detail)

@@ -103,7 +103,7 @@ def test_declined_suggestion_goes_to_the_team():
     chat = Chat()
     chat.turn(programme="dentist", slots={"education": "nursing"})
     chat.turn(slots={"accept_suggestion": False})
-    assert chat.d.step == "not_met" and chat.result == "in_progress"
+    assert chat.d.step == "not_met" and chat.result == "qualified"
 
 
 def test_naming_a_different_service_instead_of_the_suggestion():

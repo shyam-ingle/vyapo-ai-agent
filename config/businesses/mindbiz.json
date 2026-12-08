@@ -10,11 +10,11 @@
   },
   "meta": {},
   "web": {
-    "welcome_message": "Hi! I'm Mindbiz's AI assistant.\n\nWhat are you looking for?\n\n1) Nursing jobs in Germany\n2) Physiotherapy jobs in Germany\n3) Study in Europe, or Ausbildung (paid job training) in Germany\n4) German or French language course\n5) Something else, or not sure yet"
+    "welcome_message": "Hi! I'm Fhelios's AI assistant.\n\nWhat are you looking for?\n\n1) Nursing jobs in Germany\n2) Physiotherapy jobs in Germany\n3) Study in Europe, or Ausbildung (paid job training) in Germany\n4) German or French language course\n5) Something else, or not sure yet"
   },
   "pack": {
     "business": {
-      "name": "MindBiz Consulting Company",
+      "name": "Fhelios",
       "also_known_as": [
         "Mindbiz",
         "Eurocareer Info",
@@ -40,7 +40,7 @@
     "agent": {
       "name": null,
       "role": "First-response admissions and career assistant (not the counsellor)",
-      "disclose_ai": "Say it is Mindbiz's AI assistant in the first message.",
+      "disclose_ai": "Say it is Fhelios's AI assistant in the first message.",
       "availability": "24x7",
       "channels": [
         "WhatsApp",
@@ -473,7 +473,7 @@
           "eligibility_guide": null
         },
         "language_course": {
-          "fee_sheet": "https://mindbiz.net/german-language-course.html",
+          "fee_sheet": "https://www.fhelios.com/services/german-a1",
           "demo_class": null
         }
       },
@@ -515,6 +515,7 @@
           "The lead's question is not clear",
           "The lead says they want to talk to a human"
         ],
+        "website": "www.fhelios.com",
         "mention_office_hours": false
       }
     },

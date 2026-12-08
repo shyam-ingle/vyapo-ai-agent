@@ -95,14 +95,14 @@ def test_nurse_without_b2_becomes_nurse_training(mb):
     assert a["programme"] == "nurse_training"
 
 
-def test_not_met_stays_in_progress_and_shares_number(mb):
+def test_not_met_is_qualified_by_intent_and_shares_number(mb):
     say, replies, st = web(mb, FakeLLM([{"programme": "physiotherapist", "slots": {"consent": True, "physio_degree": "none"}},
                                        {"slots": {"education": "other"}}]))
     say("physio, no degree")
     assert "highest education" in replies()[0]          # asked first, so another service can be suggested
     say("something else")
     ld, a, *_ = lead(mb, st["token"])
-    assert ld["result"] == "in_progress" and "must-have not met" in a["result_reason"]
+    assert ld["result"] == "qualified" and "must-have not met" in a["result_reason"]
     assert "98870" in replies()[-1] and not ld["bot_paused"]
 
 
@@ -311,3 +311,28 @@ def test_one_unclear_message_asks_again_and_two_in_a_row_share_the_number(mb):
     assert "98870" not in replies()[-1] and "?" in replies()[-1]
     say("hmm")
     assert "98870" in replies()[-1]
+
+
+def test_a_clear_message_ends_the_unclear_run(mb):
+    say, replies, st = web(mb, FakeLLM([{"unclear": True}, {}, {"unclear": True}]))
+    say("info?")
+    say("hello")
+    say("hmm")
+    assert "98870" not in replies()[-1]
+
+
+def test_naming_any_job_marks_the_lead_qualified_and_a_greeting_does_not(mb):
+    say, replies, st = web(mb, FakeLLM([{}, {"programme": "other", "slots": {"field": "OT technician"}}]))
+    say("hello")
+    assert lead(mb, st["token"])[0]["result"] == "in_progress"
+    say("operation theatre technician job")
+    assert lead(mb, st["token"])[0]["result"] == "qualified"
+
+
+def test_the_website_goes_with_the_number_once_and_only_then(mb):
+    say, replies, st = web(mb, FakeLLM([{}, {"unclear": True}, {"unclear": True}]))
+    say("hello")
+    say("info")
+    assert "fhelios.com" not in replies()[-1]
+    say("hmm")
+    assert "98870" in replies()[-1] and replies()[-1].count("www.fhelios.com") == 1

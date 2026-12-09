@@ -15,6 +15,7 @@
   "sheets": {
     "spreadsheet_id": "1i_xX3h4deMAZy1RDG-v8yj5tZDIobgTr4UgPMT7WIt0",
     "tab": "Leads",
+    "panel_url": "https://vyapo-ai-agent.onrender.com",
     "timezone": "Asia/Kolkata",
     "statuses": ["interested", "qualified", "confirmed"],
     "columns": [
@@ -26,7 +27,8 @@
       {"title": "Language & level", "answers": ["german_level", "course_language", "current_level"], "width": 140},
       {"title": "Interested for", "field": "service", "width": 230},
       {"title": "Other details / remarks", "field": "other", "width": 380},
-      {"title": "Status", "field": "status", "width": 120}
+      {"title": "Status", "field": "status", "width": 120},
+      {"title": "Chat", "field": "chat_link", "width": 100}
     ]
   },
   "web": {

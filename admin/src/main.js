@@ -582,8 +582,10 @@ function urlBase64ToUint8Array(base64String) {
 
 function capturePendingNotificationRoute() {
   const params = new URLSearchParams(window.location.search);
-  const hotelId = params.get('notif_hotel_id') || '';
-  const sessionId = params.get('notif_session_id') || '';
+  // `?chat=<session id>` is the link in a business's lead sheet; the business is the part before the colon
+  const chat = params.get('chat') || '';
+  const hotelId = params.get('notif_hotel_id') || chat.split(':')[0] || '';
+  const sessionId = params.get('notif_session_id') || chat;
   const eventType = params.get('notif_event_type') || '';
   if (!hotelId && !sessionId) return;
   pendingNotificationRoute = { hotelId, sessionId, eventType };

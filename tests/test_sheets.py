@@ -89,8 +89,8 @@ def test_an_interested_lead_becomes_one_row_in_the_agreed_columns(mb):
     assert push(mb, lead["lead_id"]) == 1
     g = mb.state.sheets
     assert g.header == ["Time", "Name", "Phone", "City", "Education", "Language & level", "Interested for",
-                        "Other details / remarks", "Status", "Lead ID"]
-    time_, name, phone, city, edu, lang, service, other, status, lead_id = g.rows[0]
+                        "Other details / remarks", "Status", "Chat", "Lead ID"]
+    time_, name, phone, city, edu, lang, service, other, status, chat, lead_id = g.rows[0]
     assert (name, phone, city, lang, service, status) == ("Asha Rao", "+9190000", "Jaipur", "B2", "Food production jobs in Germany", "Interested")
     assert other.startswith("Remark: Call after 5 pm") and "Experience years: 3" in other and "Jaipur" not in other
     assert lead_id == str(lead["lead_id"]) and len(time_) == 16
@@ -196,5 +196,42 @@ def test_layout_has_a_status_dropdown_chips_a_hidden_id_and_frozen_header():
     assert dv["rule"]["showCustomUi"] and dv["range"]["startColumnIndex"] == 8
     assert [r["addConditionalFormatRule"]["rule"]["booleanRule"]["condition"]["values"][0]["userEnteredValue"]
             for r in reqs if "addConditionalFormatRule" in r] == ["Interested", "Qualified", "Confirmed", "In progress", "Junk"]
-    assert any(r.get("updateDimensionProperties", {}).get("properties", {}).get("hiddenByUser") for r in reqs)
+    shown = [r["updateDimensionProperties"]["range"]["startIndex"] for r in reqs
+             if r.get("updateDimensionProperties", {}).get("properties", {}).get("hiddenByUser") is True]
+    assert shown == [10]                                                       # the lead id column, last of all
     assert any("addBanding" in r for r in reqs) and any("setBasicFilter" in r for r in reqs)
+
+
+def with_link(mb):
+    config = json.loads(json.dumps(CONFIG))
+    config["sheets"]["panel_url"] = "https://vyapo.example.com/"
+    businesses.set_config(mb.state.conn, "mindbiz", config)
+
+
+def test_a_chat_link_column_needs_the_panel_address():
+    bad = {k: v for k, v in CONFIG["sheets"].items() if k != "panel_url"}
+    with pytest.raises(Exception):
+        businesses.SheetsConfig(**bad)
+    with pytest.raises(Exception):
+        businesses.SheetsConfig(**{**bad, "panel_url": "http://insecure.example.com"})
+    assert businesses.SheetsConfig(**{**bad, "panel_url": "https://vyapo.example.com/"}).panel_url == "https://vyapo.example.com"
+
+
+def test_the_chat_link_opens_that_leads_chat_in_the_panel(mb):
+    with_link(mb)
+    store, lead = lead_of(mb)
+    set_lead(mb, store, lead, "interested", ANSWERS)
+    push(mb, lead["lead_id"])
+    row = mb.state.sheets.rows[0]
+    assert row[9] == "https://vyapo.example.com/admin/?chat=mindbiz:wa_9190000" and row[10] == str(lead["lead_id"])
+    assert row[8] == "Interested"                              # status stays in its place, before the link
+
+
+def test_what_a_lead_wrote_can_never_become_a_formula_in_the_sheet(mb):
+    with_link(mb)
+    cfg = businesses.get_config(mb.state.conn, "mindbiz")[1].sheets
+    cells = sheets.entered(cfg, ["=IMPORTXML(1)", "+91 99", "-5", "@x", "2026-12-09 08:26", "", "", "", "", "https://v.example/admin/?chat=a:b", "7"])
+    assert cells[:5] == ["'=IMPORTXML(1)", "'+91 99", "'-5", "'@x", "'2026-12-09 08:26"] and cells[5] == ""
+    assert cells[9] == '=HYPERLINK("https://v.example/admin/?chat=a:b","Open chat")' and cells[10] == "'7"
+    # content never decides what is a formula: the same text in another column stays text
+    assert sheets.entered(cfg, ["x"] * 9 + ['=HYPERLINK("evil")', "7"])[9].startswith('=HYPERLINK("=HYPERLINK')

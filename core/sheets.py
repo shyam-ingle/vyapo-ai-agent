@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from core import businesses, packs
+from core import businesses, channels, packs
 from core.summary import readable
 from core.store import BizStore
 
@@ -55,6 +55,8 @@ def build_row(conn, store: BizStore, config, lead) -> list[str]:
         "phone": ("+" + contact["phone"]) if contact["phone"] else "",
         "status": readable(lead["result"]),
         "service": summary.get("service", ""),
+        "chat_link": (f"{cfg.panel_url}/admin/?chat={channels.session_id(store.biz_id, contact['channel'], contact['external_id'])}"
+                      if cfg.panel_url else ""),
     }
     other = [f"{label}: {value}" for label, value in summary.get("rows", [])
              if label not in {readable(k) for k in used} and label != "Why"]
@@ -200,8 +202,9 @@ def layout_requests(sheet_id: int, cfg, existing: dict) -> list[dict]:
         if c.field == "phone":      # keep the + and the digits exactly as sent
             out.append({"repeatCell": {"range": rng(i, i + 1, 1, ROWS), "cell": {"userEnteredFormat": {
                 "numberFormat": {"type": "TEXT"}}}, "fields": "userEnteredFormat.numberFormat"}})
-    out.append({"updateDimensionProperties": {"range": {"sheetId": sheet_id, "dimension": "COLUMNS", "startIndex": n - 1, "endIndex": n},
-                                              "properties": {"hiddenByUser": True}, "fields": "hiddenByUser"}})
+    for hidden, (lo, hi) in ((False, (0, n - 1)), (True, (n - 1, n))):      # only the lead id column is hidden
+        out.append({"updateDimensionProperties": {"range": {"sheetId": sheet_id, "dimension": "COLUMNS", "startIndex": lo, "endIndex": hi},
+                                                  "properties": {"hiddenByUser": hidden}, "fields": "hiddenByUser"}})
     out.append({"setDataValidation": {"range": rng(status, status + 1, 1, ROWS), "rule": {
         "condition": {"type": "ONE_OF_LIST", "values": [{"userEnteredValue": s} for s in STATUS_LABELS]},
         "showCustomUi": True, "strict": False}}})
@@ -212,6 +215,20 @@ def layout_requests(sheet_id: int, cfg, existing: dict) -> list[dict]:
     out.append({"addBanding": {"bandedRange": {"range": rng(0, n - 1, 1, ROWS), "rowProperties": {
         "firstBandColor": _rgb("#FFFFFF"), "secondBandColor": _rgb(BAND)}}}})
     out.append({"setBasicFilter": {"filter": {"range": rng(0, n - 1, 0, ROWS)}}})
+    return out
+
+
+def entered(cfg, row: list[str]) -> list[str]:
+    """Cells as typed into Google. Everything is forced to plain text (a leading apostrophe), so nothing a lead wrote
+    can become a formula or a date; only the chat link column is a formula, chosen by its place, never by its content."""
+    links = {i for i, c in enumerate(cfg.columns) if c.field == "chat_link"}
+    out = []
+    for i, cell in enumerate(row):
+        if i in links and cell:
+            url = cell.replace('"', "%22")
+            out.append(f'=HYPERLINK("{url}","Open chat")')
+        else:
+            out.append(f"'{cell}" if cell else "")
     return out
 
 
@@ -293,8 +310,9 @@ class SheetsSender:
     def write(self, cfg, updates: dict[int, list[str]], appends: list[list[str]]) -> None:
         last = _col(len(cfg.columns))
         if updates:
-            self._call("POST", f"{cfg.spreadsheet_id}/values:batchUpdate", json={"valueInputOption": "RAW", "data": [
-                {"range": self._range(cfg, f"A{r}:{last}{r}"), "values": [row]} for r, row in updates.items()]})
+            self._call("POST", f"{cfg.spreadsheet_id}/values:batchUpdate", json={"valueInputOption": "USER_ENTERED", "data": [
+                {"range": self._range(cfg, f"A{r}:{last}{r}"), "values": [entered(cfg, row)]} for r, row in updates.items()]})
         if appends:
             self._call("POST", f"{cfg.spreadsheet_id}/values/{self._range(cfg, 'A1')}:append",
-                       params={"valueInputOption": "RAW", "insertDataOption": "INSERT_ROWS"}, json={"values": appends})
+                       params={"valueInputOption": "USER_ENTERED", "insertDataOption": "INSERT_ROWS"},
+                       json={"values": [entered(cfg, row) for row in appends]})

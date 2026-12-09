@@ -22,15 +22,28 @@ META_EVENTS = {"Purchase", "LeadSubmitted", "QualifiedLead", "InitiateCheckout",
                "RatingProvided", "ReviewProvided"}
 
 
-class WhatsAppConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class _Model(BaseModel):
+    """Reading a saved config ignores keys it does not know, so a version saved by newer code never stops older
+    code from running. Saving is strict (context strict=True): an unknown key is a typo and is refused."""
+    model_config = ConfigDict(extra="ignore")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _no_unknown_keys(cls, data, info):
+        if info.context and info.context.get("strict") and isinstance(data, dict):
+            unknown = sorted(set(data) - set(cls.model_fields))
+            if unknown:
+                raise ValueError(f"unknown setting(s) {unknown}")
+        return data
+
+
+class WhatsAppConfig(_Model):
     # Names of environment variables. The secrets themselves never go in the database.
     app_secret_env: str
     access_token_env: str | None = None
 
 
-class MetaConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class MetaConfig(_Model):
     waba_id: str | None = None
     capi_dataset_id: str | None = None      # none = nothing is sent to Meta
     # lead status -> Meta event name
@@ -47,9 +60,8 @@ class MetaConfig(BaseModel):
         return v
 
 
-class WebConfig(BaseModel):
+class WebConfig(_Model):
     """What the public chat page shows. Display values only, nothing secret."""
-    model_config = ConfigDict(extra="forbid")
     agent_name: str = "Assistant"
     welcome_message: str = "Hi there! How can we help you?"
     status_text: str = "online"
@@ -65,11 +77,10 @@ class WebConfig(BaseModel):
         return v
 
 
-class SheetColumn(BaseModel):
+class SheetColumn(_Model):
     """One column of the business's lead sheet: a lead field, or the lead's answers to these questions."""
-    model_config = ConfigDict(extra="forbid")
     title: str
-    field: Literal["time", "name", "phone", "status", "service", "other"] | None = None
+    field: Literal["time", "name", "phone", "status", "service", "other", "chat_link"] | None = None
     answers: list[str] = []         # answer keys; those the lead gave are joined with " · "
     width: int = Field(default=140, ge=40, le=600)
 
@@ -80,11 +91,11 @@ class SheetColumn(BaseModel):
         return self
 
 
-class SheetsConfig(BaseModel):
+class SheetsConfig(_Model):
     """Leads at these statuses go to one row each in a Google Sheet. The service account key is in the environment."""
-    model_config = ConfigDict(extra="forbid")
     spreadsheet_id: str = Field(min_length=10)
     tab: str = "Leads"
+    panel_url: str | None = None    # public address of the admin panel; a `chat_link` column opens the lead's chat there
     timezone: str = "Asia/Kolkata"
     statuses: list[str] = ["interested", "qualified", "confirmed"]
     columns: list[SheetColumn] = Field(min_length=1)
@@ -102,15 +113,23 @@ class SheetsConfig(BaseModel):
         ZoneInfo(v)
         return v
 
+    @field_validator("panel_url")
+    @classmethod
+    def _https(cls, v: str | None) -> str | None:
+        if v is not None and not v.startswith("https://"):
+            raise ValueError("panel_url must start with https://")
+        return v.rstrip("/") if v else v
+
     @model_validator(mode="after")
     def _status_column(self):
+        if any(c.field == "chat_link" for c in self.columns) and not self.panel_url:
+            raise ValueError("a chat_link column needs panel_url")
         if sum(c.field == "status" for c in self.columns) != 1:
             raise ValueError("the sheet needs exactly one status column")
         return self
 
 
-class BusinessConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class BusinessConfig(_Model):
     languages: list[str] = Field(min_length=1)
     whatsapp: WhatsAppConfig
     meta: MetaConfig = MetaConfig()
@@ -125,7 +144,7 @@ class BusinessConfig(BaseModel):
 def _validated(pack_id: str, config: dict) -> BusinessConfig:
     """Validate the core config, then let the business's pack check its own `pack` values.
     The core never knows what a pack's values mean; it only calls the pack's hook if there is one."""
-    cfg = BusinessConfig.model_validate(config)
+    cfg = BusinessConfig.model_validate(config, context={"strict": True})
     check = getattr(load_pack(pack_id), "validate_config", None)
     if check is not None and cfg.pack:
         cfg.pack = check(cfg.pack)

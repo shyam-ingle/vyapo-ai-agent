@@ -29,8 +29,9 @@ Built 2026-12-06 from the whiteboard. Tested with a fake model only; not deploye
 | Ausbildung (job training in Germany) | Class 12 or diploma | Which field of training interests you? / How old are you? / What is your German level, if any? |
 | Job-search visa for Germany (Opportunity Card) | degree or vocational qualification | What is your field, and how much experience do you have? / What is your German or English level? / Can you fund your own stay while you search for a job? |
 | German or French language courses | None | Would you like to learn German or French? / What is your current level in that language? / Would you prefer online classes or the Jaipur classroom? |
+| Food production jobs in Germany (ad 120253528876040306) | None | What is your German level, if any? / How many years of work experience do you have? / What kind of work have you done: production line, machine or plant operator, or something else? |
 
-Only education disqualifies (physiotherapy also needs the degree completed or in final year). The other answers are information for the counsellor.
+Food production needs German B2 or C1 to qualify. Below that (or no German) the agent says "Don't worry, we can help you achieve your dream.", asks "Do you want to study or work in Germany?" and shares the team number, once; then the team follows up and the bot keeps answering (`if_not_met` on the service). Otherwise only education disqualifies (physiotherapy also needs the degree completed or in final year). The other answers are information for the counsellor.
 
 ## Suggestions when education does not fit
 

@@ -108,8 +108,8 @@ def _material(programme: str, cfg: dict) -> tuple[list, list, str]:
 
 
 def decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
-           has_bot_reply: bool, result: str, ad_text: str = "") -> Decision:
-    d = _decide(cfg, answers, u, contact_has_name, has_bot_reply, result, ad_text)
+           has_bot_reply: bool, result: str, ad_text: str = "", ad_id: str = "") -> Decision:
+    d = _decide(cfg, answers, u, contact_has_name, has_bot_reply, result, ad_text, ad_id)
     # The status is set after the flow, which has its own use for the must-haves (what to ask, send and hand over).
     if d.result != "junk":
         d.result = _status(cfg, d.answers, u)
@@ -132,7 +132,7 @@ def _status(cfg: dict, a: dict, u: Understood) -> str:
 
 
 def _decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
-            has_bot_reply: bool, result: str, ad_text: str) -> Decision:
+            has_bot_reply: bool, result: str, ad_text: str, ad_id: str = "") -> Decision:
     human = cfg["handover"].get("human_contact")
     a = dict(answers)
     a.update(S.implied(cfg, u.slots))
@@ -180,7 +180,8 @@ def _decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
         a.pop("result_reason", None)
 
     # No service yet and none named: take the one their ad is about. "Not sure" says less than the ad.
-    from_ad = adtext.match(ad_text, cfg.get("ad_keywords", {}))
+    from_ad = next((s for s, ids in cfg.get("ad_ids", {}).items() if ad_id and ad_id in ids), None) \
+        or adtext.match(ad_text, cfg.get("ad_keywords", {}))
     if from_ad and not a.get("programme") and u.programme in (None, S.UNSURE):
         u = replace(u, programme=from_ad)
         a["_programme_from_ad"] = True
@@ -266,6 +267,9 @@ def _decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
     if verdict == "not_met":
         d.result = "in_progress"
         a["result_reason"] = "must-have not met: " + ", ".join(reasons)
+        rule = (S.definition(cfg, programme) or {}).get("if_not_met")
+        if rule:
+            return _reassure(d, a, human, rule)
         return _advise(cfg, d, a, human, programme, a["result_reason"])
 
     d.result = "qualified" if verdict == "met" else "in_progress"
@@ -315,6 +319,18 @@ def _advise(cfg: dict, d: Decision, a: dict, human, programme: str, why: str) ->
     names = " or ".join(S.label(cfg, s) for s in options)
     d.lines.append(say or f"Based on your education, {names} could suit you.")
     d.step, d.ask, d.why = "suggest", S.SUGGESTION, why
+    return d
+
+
+def _reassure(d: Decision, a: dict, human, rule: dict) -> Decision:
+    """A requirement is not met and the service says what to do: reassure, ask the one question, share the number.
+    Asked once; after the answer (or none) the team follows up and the bot keeps answering."""
+    if a.get(rule["ask"]) is not None or a.get("_reassured") or a.get("team_follow_up"):
+        why = a["result_reason"] + (f"; their goal: {a[rule['ask']]}" if a.get(rule["ask"]) is not None else "")
+        return _team_follow_up(d, a, human, why)
+    a["_reassured"] = True
+    d.lines.append(rule["say"])
+    d.step, d.ask, d.share_human, d.why = "ask", rule["ask"], bool(human), a["result_reason"]
     return d
 
 

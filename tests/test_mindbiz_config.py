@@ -64,7 +64,7 @@ def test_facts_match_the_client_document(cfg):
     assert g["extra_charges_inr"]["B1_exam_preparation"] == 10000 and g["extra_charges_inr"]["B2_exam_preparation"] == 15000
     p = cfg["pack"]
     assert [x["id"] for x in p["programmes"]] == ["nurse_b2", "nurse_training", "physiotherapist", "dentist", "civil_engineer",
-                                                  "bachelors", "masters", "vocational_dual", "job_search_visa", "language_course"]
+                                                  "bachelors", "masters", "vocational_dual", "job_search_visa", "language_course", "food_production"]
     assert [x["id"] for x in p["programmes"] if x.get("priority") == "high"] == ["nurse_b2", "nurse_training"]
     assert p["follow_up"]["when_no_reply"] == ["2 hours", "22 hours"]  # free messaging window only
     assert set(p["results"]) == {"in_progress", "interested", "qualified", "confirmed", "junk"} and "categories" not in p

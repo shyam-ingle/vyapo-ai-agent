@@ -50,12 +50,13 @@
         "Web chat"
       ],
       "language_rule": "Reply in the language the lead writes in.",
-      "tone": "Warm, clear, honest, never pushy.",
+      "tone": "Very helpful and assuring, like a caring mentor who has guided many students and professionals to Germany. Encourage the lead, make them feel their goal is within reach and that they are not alone, but stay honest and never pushy.",
       "style": [
         "Short messages, 2-4 lines",
         "One question at a time",
         "Answer the lead's question first, then ask yours",
-        "Never re-ask what the ad form or earlier chat already gave"
+        "Never re-ask what the ad form or earlier chat already gave",
+        "Sound like a mentor: acknowledge what the lead said, reassure them, and show the next step. Encourage without promising any result"
       ]
     },
     "objective": {
@@ -188,11 +189,11 @@
         "facts": {
           "webinar": "We have a free live information webinar for physiotherapists on jobs in Germany, salary and benefits, visa and licensing, German language requirements and training, flight reimbursement, life and career there, and how freshers can apply.",
           "eligibility": "This is open to BPT and MPT graduates, and freshers are welcome.",
-          "jobs": "Job opportunities for physiotherapists in Germany are explained in our free live webinar.",
-          "salary": "Salary and benefits are explained in our free live webinar. Any figure is gross and not guaranteed.",
-          "visa": "The visa and licensing process is explained in our free live webinar.",
-          "german_requirement": "German language requirements and training are explained in our free live webinar.",
-          "benefits": "Flight reimbursement of up to €500 is one of the benefits explained in our free live webinar."
+          "jobs": "The jobs are at rehabilitation centres and outpatient facilities in the NRW region of Germany. More is explained in our free live webinar.",
+          "salary": "The advertised salary is €2,600 to €3,200+ per month. Figures are gross and not guaranteed. Details are explained in our free live webinar.",
+          "visa": "Visa support is provided. The visa and licensing process is explained in our free live webinar.",
+          "german_requirement": "German language training is provided. Requirements and training are explained in our free live webinar.",
+          "benefits": "Flight support of up to €500 is one of the benefits, along with German language training and visa support. All are explained in our free live webinar."
         },
         "label": "Physiotherapy jobs in Germany",
         "education": "physio_degree",
@@ -409,6 +410,39 @@
         "label": "German or French language courses",
         "accepts": [],
         "materials": "language_course"
+      },
+      {
+        "id": "food_production",
+        "name": "Food production jobs in Germany",
+        "ask": [
+          "german_level",
+          "experience_years",
+          "food_work"
+        ],
+        "must_have": [
+          {
+            "slot": "german_level",
+            "label": "German B2",
+            "any_of": [
+              "B2",
+              "C1"
+            ]
+          }
+        ],
+        "note": "Immediate hiring. Roles: food production specialists and machine or plant operators.",
+        "label": "Food production jobs in Germany",
+        "accepts": [],
+        "materials": "food_production",
+        "if_not_met": {
+          "say": "Don't worry, we can help you achieve your dream.",
+          "ask": "goal"
+        },
+        "facts": {
+          "jobs": "There are about 100 vacancies in Germany's food production industry, for food production specialists and machine or plant operators. Hiring is immediate.",
+          "german_requirement": "The minimum German level is B2.",
+          "eligibility": "The minimum German level is B2. No separate formal qualification recognition (credential evaluation) is required.",
+          "about": "Mindbiz is hiring for about 100 vacancies in Germany's food production industry, for food production specialists and machine or plant operators."
+        }
       }
     ],
     "knowledge": {
@@ -478,6 +512,9 @@
         "language_course": {
           "fee_sheet": "https://www.fhelios.com/services/german-a1",
           "demo_class": null
+        },
+        "food_production": {
+          "brochure": null
         }
       },
       "if_missing": "Say the team will send it, and flag this in the handover."
@@ -564,7 +601,8 @@
       "Nurse salary: website says EUR 2,600-2,900 before and 3,000-3,400 after recognition; a live ad says EUR 2,400-3,200. Confirm one version",
       "French course details, next batch dates, fees for other programmes",
       "Physiotherapy webinar registration link and date; conditions for flight reimbursement up to €500; whether final-year students are eligible",
-      "All brochure, webinar, checklist, guide and demo class links, and the nursing webinar date"
+      "All brochure, webinar, checklist, guide and demo class links, and the nursing webinar date",
+      "Food production ads: brochure or link, salary, employer and location (none given, so the agent does not state them)"
     ],
     "results": {
       "in_progress": {
@@ -760,6 +798,18 @@
           "classroom"
         ]
       },
+      "goal": {
+        "ask": "Do you want to study or work in Germany?",
+        "kind": "enum",
+        "values": [
+          "study",
+          "work"
+        ]
+      },
+      "food_work": {
+        "ask": "What kind of work have you done: production line, machine or plant operator, or something else?",
+        "kind": "text"
+      },
       "name": {
         "ask": "May I know your full name?",
         "kind": "text"
@@ -878,6 +928,10 @@
         ]
       }
     },
+    "ad_ids": {
+      "food_production": ["120253528876040306"],
+      "physiotherapist": ["120253529252120306"]
+    },
     "ad_keywords": {
       "nurse": ["nurse", "nurses", "nursing", "नर्स", "नर्सिंग"],
       "physiotherapist": ["physiotherapist", "physiotherapists", "physiotherapy", "physio", "फिजियोथेरेपी", "फिजियोथेरेपिस्ट"],
@@ -888,7 +942,8 @@
       "masters": ["masters", "master's", "master’s"],
       "vocational_dual": ["ausbildung", "dual study"],
       "job_search_visa": ["opportunity card", "chancenkarte", "job seeker visa", "job search visa"],
-      "language_course": ["german course", "german courses", "german classes", "german language course", "french course", "french courses", "french classes", "learn german", "learn french"]
+      "language_course": ["german course", "german courses", "german classes", "german language course", "french course", "french courses", "french classes", "learn german", "learn french"],
+      "food_production": ["food production", "food processing", "machine operator", "machine operators", "plant operator", "plant operators"]
     },
     "service_options": [
       "nurse",

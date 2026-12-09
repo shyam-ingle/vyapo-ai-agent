@@ -69,6 +69,11 @@ class Suggestion(_Strict):
     say: str | None = None
 
 
+class IfNotMet(_Strict):
+    say: str                            # reassurance, said with the team number
+    ask: str                            # the question slot asked next
+
+
 class Programme(_Strict):
     id: str
     name: str
@@ -83,6 +88,7 @@ class Programme(_Strict):
     when: dict[str, list[str | bool]] = {}
     priority: str | None = None
     note: str | None = None
+    if_not_met: IfNotMet | None = None   # instead of suggesting from education: reassure, ask, share the number
     facts: dict[str, str] = {}     # approved answers for this programme, by question topic
 
 
@@ -151,6 +157,7 @@ class EdtechConfig(_Strict):
     slots: dict[str, Slot]
     service_question: str
     service_options: list[str] = []     # what 1, 2, 3... in service_question stand for
+    ad_ids: dict[str, list[str]] = {}        # Click-to-WhatsApp ad IDs that mean this service
     ad_keywords: dict[str, list[str]] = {}   # words in an ad's headline or body that mean this service
     closing_questions: list[str] = Field(min_length=1)
     groups: dict[str, Group] = {}
@@ -185,7 +192,7 @@ class EdtechConfig(_Strict):
             raise ValueError(f"materials for unknown programme group: {sorted(unknown)}")
         used = {*self.closing_questions, "education", "accept_suggestion"}
         for p in self.programmes:
-            used |= {*p.ask, *(r.slot for r in p.must_have), *p.when, *([p.education] if p.education else [])}
+            used |= {*p.ask, *(r.slot for r in p.must_have), *p.when, *([p.education] if p.education else []), *([p.if_not_met.ask] if p.if_not_met else [])}
         if used - set(self.slots):
             raise ValueError(f"questions without a slot definition: {sorted(used - set(self.slots))}")
         services = set(ids) | {p.group for p in self.programmes if p.group}
@@ -194,6 +201,11 @@ class EdtechConfig(_Strict):
             raise ValueError(f"service_options for unknown services: {sorted(wrong)}")
         if set(self.ad_keywords) - services - set(self.groups):
             raise ValueError(f"ad_keywords for unknown services: {sorted(set(self.ad_keywords) - services - set(self.groups))}")
+        if set(self.ad_ids) - services - set(self.groups):
+            raise ValueError(f"ad_ids for unknown services: {sorted(set(self.ad_ids) - services - set(self.groups))}")
+        shared = [i for ids in self.ad_ids.values() for i in ids]
+        if len(shared) != len(set(shared)):
+            raise ValueError("an ad ID can name only one service")
         offered = {s for x in self.suggestions.values() for s in x.services}
         if offered - services:
             raise ValueError(f"suggestions for unknown services: {sorted(offered - services)}")

@@ -65,3 +65,43 @@ def test_a_tour_from_the_ad_alone_is_in_progress_until_the_lead_replies():
     assert chat.answers["package"] == "pilibhit" and chat.result == "in_progress"
     chat.turn("March", travel_month="March 2027")
     assert chat.result == "interested"
+
+
+FOOD_AD = "120253528876040306"
+
+
+def decide_food(answers, said=None, ad_id="", ad_text="", has_bot_reply=False):
+    u = understand.parse(said or {}, EDTECH)
+    return decide.decide(EDTECH, answers, u, True, has_bot_reply, "in_progress", ad_text, ad_id)
+
+
+def test_the_food_production_ad_id_picks_the_service_whatever_the_ad_words():
+    d = decide_food({}, ad_id=FOOD_AD, ad_text="Build Your Career in Germany")
+    assert d.answers["programme"] == "food_production" and d.result == "in_progress"
+    assert d.ask == "german_level" and d.lines[0].startswith("Thank you for your interest in Food production")
+
+
+def test_food_production_words_pick_it_without_an_ad_id():
+    assert decide_food({}, ad_text="Germany food production jobs").answers["programme"] == "food_production"
+
+
+def test_food_production_needs_b2_and_a_call_to_be_qualified():
+    known = {"programme": "food_production", "_programme_from_ad": True}
+    d = decide_food(known, {"slots": {"german_level": "B2"}}, has_bot_reply=True)
+    assert d.result == "interested" and d.ask == "experience_years"
+    full = {**d.answers, "experience_years": 3, "food_work": "line", "name": "A", "city": "Jaipur",
+            "start_timeline": "now", "agrees_to_call": True}
+    assert decide_food(full, has_bot_reply=True).result == "qualified"
+    low = decide_food({**full, "german_level": "A1"}, has_bot_reply=True)
+    assert low.result == "interested" and low.step != "handover"
+
+
+def test_no_german_gets_reassurance_the_goal_question_and_the_team_number_once():
+    known = {"programme": "food_production", "_programme_from_ad": True}
+    d = decide_food(known, {"slots": {"german_level": "none"}}, has_bot_reply=True)
+    assert d.step == "ask" and d.ask == "goal" and d.share_human and "Don't worry" in d.lines[-1]
+    assert d.question == "Do you want to study or work in Germany?" and d.result == "interested"
+    again = decide_food(d.answers, {"slots": {"goal": "work"}}, has_bot_reply=True)
+    assert again.answers["goal"] == "work" and again.step == "not_met" and "work" in again.answers["team_follow_up"]
+    ignored = decide_food(d.answers, {}, has_bot_reply=True)             # they ignored the question: asked only once
+    assert ignored.ask != "goal"

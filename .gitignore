@@ -15,3 +15,9 @@ NEW_PLATFORM_ARCHITECTURE_v1.md
 *.db-wal
 *.db-shm
 .pytest_cache/
+
+# Google service account keys: never commit
+credentials*.json
+*service-account*.json
+google-credentials.json
+*credentials*.json

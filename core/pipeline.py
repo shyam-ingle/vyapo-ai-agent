@@ -8,7 +8,7 @@ import logging
 import time
 from dataclasses import dataclass, field
 
-from core import businesses, capi, channels, outbound, packs, statuses, whatsapp
+from core import businesses, capi, channels, outbound, packs, sheets, statuses, whatsapp
 from core.budget import CappedLLM
 from core.db import connect_for, now
 from core.locks import conversation_lock
@@ -75,6 +75,7 @@ def run_job(app, biz_id: str, conversation_id: int | None, message_id: int | Non
         conn = connect_for(app.state.settings)
         run(conn, app.state.sender, llm, biz_id, conversation_id, message_id, trace_id)
         capi.send_pending(conn, getattr(app.state, "capi", None), biz_id)     # after the reply has gone
+        sheets.send_pending(conn, getattr(app.state, "sheets", None), biz_id)
     except Exception as exc:  # noqa: BLE001
         log.exception("pipeline failed for %s", biz_id)
         try:
@@ -179,6 +180,7 @@ def run(conn, sender, llm, biz_id: str, conversation_id: int, message_id: int, t
             fields["bot_paused"] = 1
         _save_lead(store, conn, lead["lead_id"], **fields)
         capi.queue(conn, biz_id, lead["lead_id"])
+        sheets.queue(conn, biz_id, lead["lead_id"])
         detail["state_after"] = {"active_flow": "lead", "slots": {"lead": after}}
         detail["reply"] = out.reply
         if out.pause and status == "replied":

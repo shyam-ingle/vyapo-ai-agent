@@ -198,7 +198,7 @@ def test_migration_keeps_existing_whatsapp_data(tmp_path):
     c.execute("INSERT INTO conversations (biz_id, contact_id, created_at) VALUES ('alpha',1,'t')")
     c.execute("INSERT INTO leads (biz_id, contact_id, conversation_id, first_message_at, created_at, updated_at) VALUES ('alpha',1,1,'t','t','t')")
     c.commit()
-    assert migrate(c) == ["002_channels.sql", "003_turn_detail.sql", "004_model_usage.sql", "005_lead_statuses.sql", "006_capi_events.sql"]
+    assert migrate(c) == ["002_channels.sql", "003_turn_detail.sql", "004_model_usage.sql", "005_lead_statuses.sql", "006_capi_events.sql", "007_sheet_sync.sql"]
     row = c.execute("SELECT * FROM contacts").fetchone()
     assert (row["contact_id"], row["channel"], row["external_id"], row["phone"], row["name"]) == (1, "whatsapp", "9111", "9111", "Anna")
     assert c.execute("PRAGMA foreign_key_check").fetchall() == []

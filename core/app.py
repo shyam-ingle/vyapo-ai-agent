@@ -4,7 +4,7 @@ from pathlib import Path
 
 from fastapi.staticfiles import StaticFiles
 
-from core import admin_api, auth, capi, gateway, llm, recovery, web_chat
+from core import admin_api, auth, capi, gateway, llm, recovery, sheets, web_chat
 from core.sender import WhatsAppSender
 from core.config import Settings
 from core.db import connect_for, migrate
@@ -21,6 +21,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.sender = WhatsAppSender()
     app.state.capi = capi.CapiSender()
+    app.state.sheets = sheets.SheetsSender()
     app.state.llm = llm.from_settings(settings)   # None = the agent is off
     app.state.limiter = auth.LoginLimiter()
     app.include_router(gateway.router)

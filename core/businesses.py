@@ -6,9 +6,10 @@ so they are the only place besides the super admin that is not scoped by biz_id.
 import json
 import re
 import sqlite3
-from typing import Any
+from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from core.db import now
 from core.packs import load_pack
@@ -64,11 +65,56 @@ class WebConfig(BaseModel):
         return v
 
 
+class SheetColumn(BaseModel):
+    """One column of the business's lead sheet: a lead field, or the lead's answers to these questions."""
+    model_config = ConfigDict(extra="forbid")
+    title: str
+    field: Literal["time", "name", "phone", "status", "service", "other"] | None = None
+    answers: list[str] = []         # answer keys; those the lead gave are joined with " · "
+    width: int = Field(default=140, ge=40, le=600)
+
+    @model_validator(mode="after")
+    def _one_source(self):
+        if (self.field is None) == (not self.answers):
+            raise ValueError("a sheet column takes either `field` or `answers`")
+        return self
+
+
+class SheetsConfig(BaseModel):
+    """Leads at these statuses go to one row each in a Google Sheet. The service account key is in the environment."""
+    model_config = ConfigDict(extra="forbid")
+    spreadsheet_id: str = Field(min_length=10)
+    tab: str = "Leads"
+    timezone: str = "Asia/Kolkata"
+    statuses: list[str] = ["interested", "qualified", "confirmed"]
+    columns: list[SheetColumn] = Field(min_length=1)
+
+    @field_validator("statuses")
+    @classmethod
+    def _known(cls, v: list) -> list:
+        if not v or set(v) - set(STATUSES):
+            raise ValueError(f"statuses must be some of {STATUSES}")
+        return v
+
+    @field_validator("timezone")
+    @classmethod
+    def _zone(cls, v: str) -> str:
+        ZoneInfo(v)
+        return v
+
+    @model_validator(mode="after")
+    def _status_column(self):
+        if sum(c.field == "status" for c in self.columns) != 1:
+            raise ValueError("the sheet needs exactly one status column")
+        return self
+
+
 class BusinessConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     languages: list[str] = Field(min_length=1)
     whatsapp: WhatsAppConfig
     meta: MetaConfig = MetaConfig()
+    sheets: SheetsConfig | None = None      # none = no Google Sheet
     web: WebConfig = WebConfig()
     # Ceiling on paid model calls per UTC day, to limit what abuse of the open chat can cost. 2 calls per message.
     daily_model_calls: int = Field(default=500, ge=0)

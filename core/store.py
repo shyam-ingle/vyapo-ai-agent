@@ -191,6 +191,36 @@ class BizStore:
             "SELECT event_name, status, error, event_time, last_attempt_at FROM capi_events "
             "WHERE biz_id = ? AND lead_id = ? ORDER BY event_time", (self.biz_id, lead_id)).fetchall()
 
+    # Google Sheet rows owed
+    def sheet_row(self, lead_id: int) -> sqlite3.Row | None:
+        return self.conn.execute("SELECT * FROM sheet_sync WHERE biz_id = ? AND lead_id = ?", (self.biz_id, lead_id)).fetchone()
+
+    def queue_sheet_row(self, lead_id: int, content_hash: str) -> None:
+        """Owe this lead's row to the sheet again, with the content it now has."""
+        self.conn.execute(
+            "INSERT INTO sheet_sync (biz_id, lead_id, status, content_hash, updated_at) VALUES (?,?,'pending',?,?) "
+            "ON CONFLICT (biz_id, lead_id) DO UPDATE SET status = 'pending', content_hash = excluded.content_hash, "
+            "attempts = 0, last_attempt_at = 0, error = '', updated_at = excluded.updated_at",
+            (self.biz_id, lead_id, content_hash, now()))
+
+    def due_sheet_rows(self, tried_before: int, limit: int) -> list[sqlite3.Row]:
+        return self.conn.execute(
+            "SELECT * FROM sheet_sync WHERE biz_id = ? AND status = 'pending' AND last_attempt_at <= ? "
+            "ORDER BY lead_id LIMIT ?", (self.biz_id, tried_before, limit)).fetchall()
+
+    def claim_sheet_row(self, lead_id: int, attempts: int, at: int) -> bool:
+        """True for the one worker that gets to send this row now."""
+        cur = self.conn.execute(
+            "UPDATE sheet_sync SET attempts = ?, last_attempt_at = ? WHERE biz_id = ? AND lead_id = ? "
+            "AND status = 'pending' AND attempts = ?", (attempts + 1, at, self.biz_id, lead_id, attempts))
+        return cur.rowcount == 1
+
+    def finish_sheet_row(self, lead_id: int, content_hash: str, status: str, error: str = "") -> None:
+        """Only if the row has not been queued again with newer content meanwhile."""
+        self.conn.execute(
+            "UPDATE sheet_sync SET status = ?, error = ? WHERE biz_id = ? AND lead_id = ? AND content_hash = ?",
+            (status, error, self.biz_id, lead_id, content_hash))
+
     def get_lead_by_contact(self, contact_id: int) -> sqlite3.Row | None:
         return self.conn.execute(
             "SELECT * FROM leads WHERE biz_id = ? AND contact_id = ?", (self.biz_id, contact_id)

@@ -13,7 +13,7 @@ import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
-from core import capi, pipeline
+from core import capi, pipeline, sheets
 from core.db import connect_for
 from core.store import BizStore
 
@@ -74,6 +74,7 @@ def send_events(app) -> None:
         try:
             for biz in conn.execute("SELECT biz_id FROM businesses WHERE status = 'active'").fetchall():
                 capi.send_pending(conn, getattr(app.state, "capi", None), biz["biz_id"])
+                sheets.send_pending(conn, getattr(app.state, "sheets", None), biz["biz_id"])
         finally:
             conn.close()
     except Exception:  # noqa: BLE001

@@ -1,10 +1,10 @@
-"""Local setup: python -m core.cli init-db | hash-password | add-business | set-config | set-phone-number-id | add-user"""
+"""Local setup: python -m core.cli init-db | hash-password | add-business | set-config | set-phone-number-id | add-user | sheets-setup | sheets-sync"""
 import argparse
 import getpass
 import json
 import os
 
-from core import auth, businesses
+from core import auth, businesses, sheets
 from core.config import Settings
 from core.db import active_backend, connect_for, migrate
 
@@ -23,6 +23,8 @@ def main() -> None:
     c = sub.add_parser("set-config", help="save a new config version")
     c.add_argument("--biz-id", required=True)
     c.add_argument("--config", required=True)
+    sub.add_parser("sheets-setup", help="create or restyle the business's Google Sheet tab").add_argument("--biz-id", required=True)
+    sub.add_parser("sheets-sync", help="add every listed lead to the Google Sheet, then update changed ones").add_argument("--biz-id", required=True)
     n = sub.add_parser("set-phone-number-id")
     n.add_argument("--biz-id", required=True)
     n.add_argument("--phone-number-id", required=True)
@@ -47,6 +49,28 @@ def main() -> None:
     elif args.cmd == "set-config":
         with open(args.config) as f:
             print("saved config version", businesses.set_config(conn, args.biz_id, json.load(f)))
+    elif args.cmd in ("sheets-setup", "sheets-sync"):
+        cfg = businesses.get_config(conn, args.biz_id)[1].sheets
+        sender = sheets.SheetsSender()
+        if not cfg:
+            raise SystemExit("this business has no `sheets` config")
+        if not sender.available():
+            raise SystemExit("no Google key: set GOOGLE_SHEETS_CREDENTIALS_JSON, or put google-credentials.json in the repo folder")
+        try:
+            if args.cmd == "sheets-setup":
+                sender.setup(cfg, sheets.titles(cfg), force=True)
+                print("sheet set up")
+            else:
+                print("rows queued:", sheets.queue_all(conn, args.biz_id))
+                total = 0
+                while sheets._owed(conn, args.biz_id):
+                    done = sheets.send_pending(conn, sender, args.biz_id)
+                    if not done:
+                        raise SystemExit(f"stopped after {total} rows: see the log or `sheet_sync.error`")
+                    total += done
+                print("rows written:", total)
+        except sheets.SheetsError as exc:
+            raise SystemExit(f"Google refused: {exc}")
     elif args.cmd == "add-user":
         password = os.getenv("VYAPO_NEW_PASSWORD") or getpass.getpass("Password (min 8 characters): ")
         auth.create_user(conn, args.username, password, "admin", args.biz_id)

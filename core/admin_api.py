@@ -12,7 +12,7 @@ from typing import Iterator
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from core import auth, businesses, capi, channels, outbound, packs
+from core import auth, businesses, capi, channels, outbound, packs, sheets
 from core.config import Settings
 from core.db import connect_for
 from core.sender import SendError, WindowClosed
@@ -287,6 +287,7 @@ def lead_status(body: StatusBody, request: Request, background: BackgroundTasks,
     store, _, _, conv = session_store(conn, user, body.session_id)
     _save_lead(store, conv, result=body.status)
     capi.queue(conn, store.biz_id, _lead(store, conv)["lead_id"], body.value)
+    sheets.queue(conn, store.biz_id, _lead(store, conv)["lead_id"])
     background.add_task(_send_events, request.app, store.biz_id)
     return {"ok": True, "status": body.status}
 
@@ -295,14 +296,18 @@ def _send_events(app, biz_id: str) -> None:
     conn = connect_for(app.state.settings)
     try:
         capi.send_pending(conn, app.state.capi, biz_id)
+        sheets.send_pending(conn, app.state.sheets, biz_id)
     finally:
         conn.close()
 
 
 @router.post("/lead-remark")
-def lead_remark(body: RemarkBody, user=Depends(current_user), conn: sqlite3.Connection = Depends(get_conn)):
+def lead_remark(body: RemarkBody, request: Request, background: BackgroundTasks, user=Depends(current_user),
+                conn: sqlite3.Connection = Depends(get_conn)):
     store, _, _, conv = session_store(conn, user, body.session_id)
     _save_lead(store, conv, remark=body.remark.strip()[:2000])
+    sheets.queue(conn, store.biz_id, _lead(store, conv)["lead_id"])
+    background.add_task(_send_events, request.app, store.biz_id)
     return {"ok": True}
 
 

@@ -12,6 +12,23 @@
     "waba_id": "2324767821407204",
     "capi_dataset_id": "1152303087398954"
   },
+  "sheets": {
+    "spreadsheet_id": "1i_xX3h4deMAZy1RDG-v8yj5tZDIobgTr4UgPMT7WIt0",
+    "tab": "Leads",
+    "timezone": "Asia/Kolkata",
+    "statuses": ["interested", "qualified", "confirmed"],
+    "columns": [
+      {"title": "Time", "field": "time", "width": 130},
+      {"title": "Name", "field": "name", "width": 160},
+      {"title": "Phone", "field": "phone", "width": 135},
+      {"title": "City", "answers": ["city"], "width": 120},
+      {"title": "Education", "answers": ["education", "nursing_qualification", "physio_degree"], "width": 170},
+      {"title": "Language & level", "answers": ["german_level", "course_language", "current_level"], "width": 140},
+      {"title": "Interested for", "field": "service", "width": 230},
+      {"title": "Other details / remarks", "field": "other", "width": 380},
+      {"title": "Status", "field": "status", "width": 120}
+    ]
+  },
   "web": {
     "welcome_message": "Hi! I'm Fhelios's AI assistant.\n\nWhat are you looking for?\n\n1) Nursing jobs in Germany\n2) Physiotherapy jobs in Germany\n3) Study in Europe, or Ausbildung (paid job training) in Germany\n4) German or French language course\n5) Something else, or not sure yet"
   },

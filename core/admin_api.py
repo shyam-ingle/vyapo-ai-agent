@@ -234,7 +234,7 @@ def chat(session_id: str, limit: int = 20, offset: int = 0,
         "last_updated": history[-1]["created_at"] if history else conv["created_at"],
         "lead_context": {"name": contact["name"]},
         # What Meta has been told about this lead, with its reason when it refused.
-        "meta": {"from_ad": bool(lead["ctwa_clid"]),
+        "meta": {"from_ad": bool(lead["ctwa_clid"]), "ad_without_click_id": bool(lead["ad_id"] and not lead["ctwa_clid"]),
                  "events": [{"name": e["event_name"], "status": e["status"], "error": e["error"],
                              "at": datetime.fromtimestamp(e["last_attempt_at"] or e["event_time"], timezone.utc).isoformat()}
                             for e in store.capi_events_of(lead["lead_id"])]},

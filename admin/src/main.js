@@ -1840,7 +1840,9 @@ function showMetaSync(chat) {
     return `… ${e.name} waiting to send`;
   });
   if (meta && !lines.length) {
-    lines.push(meta.from_ad ? 'Nothing sent to Meta yet' : 'Not from an ad, so nothing goes to Meta');
+    lines.push(meta.from_ad ? 'Nothing sent to Meta yet'
+      : meta.ad_without_click_id ? 'From an ad, but Meta sent no click ID, so nothing can go to Meta'
+      : 'Not from an ad, so nothing goes to Meta');
   }
   text.textContent = lines.join('\n');
   text.parentElement.classList.toggle('failed', (meta?.events || []).some(e => e.status !== 'sent' && e.error));

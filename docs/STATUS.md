@@ -1,8 +1,12 @@
 # Status
 
-Last updated: 2026-12-07
+Last updated: 2026-12-09
 
 **Stage:** Phase 1, the admin back end and the Phase 2 pipeline with the nursing and physiotherapy slice built (not yet committed, not yet tested with a real model). 109 tests pass.
+
+## Warmer handover reply (edtech pack, 2026-12-09)
+
+- Owner found the reply to a lead asking for an unlisted service (a food/dairy job seeker who sent a CV) too cold. The `out_of_slice` and `human_number` steps now ask the writer to acknowledge what the lead shared and reassure them before sharing the counsellor's number; the fixed fallbacks are warmer too. Tone only: the flow is unchanged. Checked with one real model call (compose only); the full turn was not run.
 
 ## Meta app ownership (2026-12-07)
 

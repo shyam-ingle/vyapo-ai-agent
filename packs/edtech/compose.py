@@ -21,8 +21,8 @@ STEP_GUIDE = {
     "minor_guardian": "Say you need a parent or guardian to be part of this chat before you can collect more details. Ask nothing else.",
     "consent_declined": "Say that is fine, we will not arrange calls, and they can still ask questions here.",
     "not_met": "Say our team will contact them with the best possible options, and share the human contact number. Mention approved statements. Do not say they are not eligible. Ask nothing.",
-    "human_number": "Say a person can help, and share the human contact number. Invite them to rephrase if they like.",
-    "out_of_slice": "Say that a counsellor will help with this programme and share the human contact number.",
+    "human_number": "Warmly say a person can help, and share the human contact number. Invite them to rephrase if they like.",
+    "out_of_slice": "First acknowledge in one warm sentence what the lead shared or wants (their field, experience or goal), and reassure them. Then say a counsellor who handles this programme will guide them personally, and share the human contact number. Do not sound like a generic referral.",
     "handover": "Say a counsellor will contact them. Do not promise a time. Mention any approved statements below.",
     "wrap_up": "Thank them. Say a counsellor will go through the next steps. Mention approved statements. Ask nothing.",
 }
@@ -90,8 +90,8 @@ def fallback(cfg: dict, d: Decision, first_reply: bool, contact_name: str) -> st
         "minor_guardian": "Since you are under 18, please ask a parent or guardian to join this chat before we go further.",
         "consent_declined": "That is fine, we will not arrange calls. You can still ask me questions here.",
         "not_met": f"{facts} Our team will contact you with the best possible options. You can also reach them on {num}.".strip(),
-        "human_number": f"A person can help you with this. You can reach our team on {num}.",
-        "out_of_slice": f"A counsellor will help you with this programme. You can reach them on {num}.",
+        "human_number": f"I'd love to get you to the right person. You can reach our team on {num}, and they will be happy to help.",
+        "out_of_slice": f"Thank you for sharing your background, it is great that you are ready to move abroad. A counsellor who handles this programme will guide you personally, and you can reach them on {num}.",
         "handover": f"{facts} Thank you! A counsellor will contact you soon.".strip(),
         "wrap_up": f"{facts} Thank you! A counsellor will go through the next steps with you.".strip(),
     }[d.step]

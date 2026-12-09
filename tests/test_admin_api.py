@@ -54,7 +54,7 @@ def alpha(api):
 
 def seed(api):
     c = TestClient(api)
-    post(c, payload("PID_A", "9111", "wamid.a1", text="Hi alpha", referral={"ctwa_clid": "C1", "source_id": "AD1", "source_type": "ad"}, name="Anna"), "secret-alpha")
+    post(c, payload("PID_A", "9111", "wamid.a1", text="Hi alpha", referral={"ctwa_clid": "C1", "source_id": "AD1", "source_type": "ad", "headline": "Nursing jobs", "body": "Apply now"}, name="Anna"), "secret-alpha")
     post(c, payload("PID_A", "9111", "wamid.a2", text="B.Tech", name="Anna"), "secret-alpha")
     post(c, payload("PID_B", "9222", "wamid.b1", text="Hi beta", name="Ben"), "secret-beta")
 
@@ -274,3 +274,10 @@ def test_connection_can_be_used_from_another_thread(settings, conn):
     t = threading.Thread(target=lambda: out.append(c.execute("SELECT COUNT(*) FROM businesses").fetchone()[0]))
     t.start(); t.join()
     assert out == [2]
+
+
+def test_chat_shows_the_ad_the_lead_came_from(api, alpha):
+    seed(api)
+    h = alpha.get("/admin/chat/alpha:wa_9111").json()["history"]
+    assert h[0]["ad"] == {"headline": "Nursing jobs", "body": "Apply now", "kind": "ad"}
+    assert "ad" not in h[1]

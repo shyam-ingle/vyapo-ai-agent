@@ -633,6 +633,20 @@ body {
   backdrop-filter: blur(2px);
 }
 
+.msg-ad-note {
+  align-self: center;
+  max-width: 86%;
+  margin: 4px auto 8px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(17, 27, 33, 0.08);
+  color: #54656f;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+}
+
 .msg-quoted {
   background: rgba(0, 0, 0, 0.06);
   border-left: 4px solid #0284c7;

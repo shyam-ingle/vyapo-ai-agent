@@ -202,6 +202,20 @@ def chats(limit: int = 25, offset: int = 0, biz_id: str | None = None,
     return out
 
 
+def _ad_of(m) -> dict:
+    """The ad or post a lead wrote from: Meta puts it on the first message only. Shown to sales as a note."""
+    if m["direction"] != "in" or not m["raw_json"]:
+        return {}
+    try:
+        ref = (json.loads(m["raw_json"]) or {}).get("referral") or {}
+    except ValueError:
+        return {}
+    if not ref:
+        return {}
+    return {"ad": {"headline": str(ref.get("headline") or "")[:200], "body": str(ref.get("body") or "")[:500],
+                   "kind": str(ref.get("source_type") or "")}}
+
+
 @router.get("/chat/{session_id}")
 def chat(session_id: str, limit: int = 20, offset: int = 0,
          user=Depends(current_user), conn: sqlite3.Connection = Depends(get_conn)):
@@ -209,7 +223,8 @@ def chat(session_id: str, limit: int = 20, offset: int = 0,
     lead = _lead(store, conv)
     rows, has_more = store.list_messages_page(conv["conversation_id"], max(1, min(limit, 100)), max(0, offset))
     history = [{"role": _role(m["direction"]), "content": m["text"] or (f"[{m['msg_type']}]" if m["msg_type"] != "text" else ""),
-                "created_at": m["created_at"], "message_id": m["wa_message_id"] if m["direction"] == "in" else None}
+                "created_at": m["created_at"], "message_id": m["wa_message_id"] if m["direction"] == "in" else None,
+                **_ad_of(m)}
                for m in rows]
     contact = store.get_contact(conv["contact_id"])
     return {

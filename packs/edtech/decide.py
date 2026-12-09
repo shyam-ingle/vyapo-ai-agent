@@ -122,10 +122,10 @@ def decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
 
 
 def _status(cfg: dict, a: dict, u: Understood) -> str:
-    """Interested: named a job or course, listed or not. Qualified: meets its must-haves and wants a call."""
+    """Interested: named a job or course, listed or not, or replied after an ad picked it. Qualified: meets its must-haves and wants a call."""
     programme = a.get("programme")
-    if programme in (None, S.UNSURE) or a.get("opted_out") or a.get("minor"):
-        return "in_progress"
+    if programme in (None, S.UNSURE) or a.get("opted_out") or a.get("minor") or a.get("_programme_from_ad"):
+        return "in_progress"          # a service taken from the ad alone is not yet the lead's own interest
     met = S.definition(cfg, programme) is not None and S.qualifies(cfg, programme, a)[0] == "met"
     wants_call = a.get("agrees_to_call") is True or u.escalate == "asks_human"
     return "qualified" if met and wants_call and a.get("consent") is not False else "interested"
@@ -183,6 +183,9 @@ def _decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
     from_ad = adtext.match(ad_text, cfg.get("ad_keywords", {}))
     if from_ad and not a.get("programme") and u.programme in (None, S.UNSURE):
         u = replace(u, programme=from_ad)
+        a["_programme_from_ad"] = True
+    elif a.get("_programme_from_ad") and (u.programme not in (None, S.UNSURE) or (has_bot_reply and not u.unclear)):
+        a.pop("_programme_from_ad")          # the lead named it or answered us: their own interest now
 
     asked_about = S.resolve_programme(cfg, u.programme, a)
     topic_lines, topic_notes, cannot_answer = _topic_lines(u.topic, cfg, asked_about)

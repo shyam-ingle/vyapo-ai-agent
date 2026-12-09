@@ -47,3 +47,21 @@ def test_travel_first_reply_thanks_for_the_tour_named_in_hindi():
     u = travel_understand.parse({}, TRAVEL)
     d = travel_decide.decide(TRAVEL, {}, u, False, False, "in_progress", "", "पीलीभीत टाइगर सफारी")
     assert d.lines[0] == "Thank you for your interest in the Pilibhit Tiger Reserve tour."
+
+
+def test_a_service_from_the_ad_alone_is_in_progress_until_the_lead_replies():
+    d = first("Nursing jobs in Germany")
+    assert d.answers["programme"] == "nurse" and d.result == "in_progress"
+    again = decide.decide(EDTECH, d.answers, understand.parse({"slots": {"qualification": "GNM"}}, EDTECH), True, True, d.result, "")
+    assert again.result == "interested" and "_programme_from_ad" not in again.answers
+    silent = decide.decide(EDTECH, d.answers, understand.parse({"unclear": True}, EDTECH), True, True, d.result, "")
+    assert silent.result == "in_progress"
+
+
+def test_a_tour_from_the_ad_alone_is_in_progress_until_the_lead_replies():
+    from tests.test_travel import Chat
+    chat = Chat(TRAVEL, ad_text="Pilibhit Tiger Reserve safari")
+    chat.turn("Hello! Can I get more info on this?")
+    assert chat.answers["package"] == "pilibhit" and chat.result == "in_progress"
+    chat.turn("March", travel_month="March 2027")
+    assert chat.result == "interested"

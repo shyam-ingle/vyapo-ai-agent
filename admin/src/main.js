@@ -1883,8 +1883,7 @@ function openLeadPanel(focusRemark = false) {
   document.getElementById('chat-overflow-menu')?.classList.add('hidden');
   const chat = chats.find(c => c.session_id === activeSessionId);
   syncRemarkPanel(chat || null, true);
-  renderLeadBrief();
-  loadLeadBrief(activeSessionId);
+  renderLeadBrief(); // shown only if already loaded; opening the panel never starts a brief
   panel.classList.add('open');
   panel.setAttribute('aria-hidden', 'false');
   document.getElementById('lead-scrim')?.classList.add('open');
@@ -2244,7 +2243,6 @@ async function fetchHistory(sessionId) {
     
     activeHistory = data.history || [];
     activeSessionLastUpdated = data.last_updated || null;
-    if (isLeadPanelOpen()) loadLeadBrief(sessionId);
     hasMoreHistory = data.has_more !== false;
     historyOffset = activeHistory.length;
     
@@ -2645,6 +2643,12 @@ function renderMessages(history, options = {}) {
           </button>
         </div>
       `);
+      if (msg.ad) {
+        const what = msg.ad.kind === 'post' ? 'a post' : 'an ad';
+        const title = msg.ad.headline ? ` '${escapeHtml(msg.ad.headline)}'` : '';
+        const body = msg.ad.body ? ` Ad text: '${escapeHtml(msg.ad.body)}'.` : '';
+        htmlParts.push(`<div class="msg-ad-note">Lead came from ${what}${title}.${body}</div>`);
+      }
       return;
     }
 
@@ -3244,6 +3248,8 @@ function renderLeadBrief() {
   const sections = buildBriefSections(entry);
   if (sections.length) {
     body = sections.map(renderBriefSectionHtml).join('');
+  } else if (!entry) {
+    body = '<p class="brief-state">Tap refresh to prepare the brief.</p>';
   } else if (busy) {
     body = '<p class="brief-state">Preparing brief…</p>';
   } else if (entry && entry.status === 'error') {

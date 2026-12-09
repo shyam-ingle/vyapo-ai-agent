@@ -164,6 +164,8 @@ def _decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool, has
         a["package"], a["package_source"] = from_ad, "ad"
     elif u.package and not a.get("package"):
         a["package"] = u.package
+    if a.get("package_source") == "ad" and not from_ad and (u.package or (has_bot_reply and not u.unclear)):
+        a.pop("package_source")              # the lead named a tour or answered us: their own interest now
     d.phone = human_phone(cfg, a.get("package"))
 
     d.lines, d.notes, cannot = _topic_lines(cfg, u.topic, a.get("package"))
@@ -223,6 +225,8 @@ def _status(cfg: dict, a: dict, u: Understood) -> str:
     """Interested: named a tour, or gave the trip details. Qualified: has the must-haves and wants a call."""
     if a.get("opted_out"):
         return "in_progress"
+    if a.get("package_source") == "ad":
+        return "in_progress"                 # a tour taken from the ad alone is not yet the lead's own interest
     has_trip = _result(cfg, a) == "qualified"          # the flow's own test: tour or open to ideas, plus must-haves
     if has_trip and (a.get("agrees_to_call") is True or u.escalate == "asks_human"):
         return "qualified"

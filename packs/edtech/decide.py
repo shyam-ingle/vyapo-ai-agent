@@ -7,6 +7,7 @@ from packs.edtech.understand import Understood
 
 SILENT_JUNK = ("spam", "abuse", "vendor", "test")   # closed without a reply
 MAX_REDIRECTS = 2      # off-topic messages in a row that are redirected before the junk rules apply
+MAX_REPEATS = 2        # the same question again with nothing new from the lead
 
 
 @dataclass
@@ -110,6 +111,7 @@ def _material(programme: str, cfg: dict) -> tuple[list, list, str]:
 def decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
            has_bot_reply: bool, result: str, ad_text: str = "", ad_id: str = "") -> Decision:
     d = _decide(cfg, answers, u, contact_has_name, has_bot_reply, result, ad_text, ad_id)
+    _limit_repeats(cfg, d, u)
     # The status is set after the flow, which has its own use for the must-haves (what to ask, send and hand over).
     if d.result != "junk":
         d.result = _status(cfg, d.answers, u)
@@ -119,6 +121,24 @@ def decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
             and (S.definition(cfg, service) or service in cfg.get("groups", {})):
         _acknowledge(d, S.label(cfg, service))
     return d
+
+
+def _limit_repeats(cfg: dict, d: Decision, u: Understood) -> None:
+    """A lead who cannot answer is not asked for ever: after MAX_REPEATS repeats of one question that brought nothing
+    new, a person takes over."""
+    if not d.ask or d.step == "off_topic":        # off topic has its own limit; a step with no question changes nothing
+        return
+    slot, times = d.answers.get("_asked") or (None, 0)
+    new = u.slots or u.programme or u.escalate or u.under_18 or u.topic not in (None, "other")
+    times = times + 1 if slot == d.ask and not new else 0
+    if times <= MAX_REPEATS:
+        d.answers["_asked"] = [d.ask, times]
+        return
+    d.answers.pop("_asked", None)
+    d.answers["handover_reason"] = "could not answer our question"
+    d.step, d.ask, d.pause, d.why = "handover", None, True, "same question repeated"
+    d.share_human = bool(cfg["handover"].get("human_contact"))
+    d.lines = []
 
 
 def _status(cfg: dict, a: dict, u: Understood) -> str:

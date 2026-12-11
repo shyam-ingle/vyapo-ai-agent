@@ -69,12 +69,12 @@ def test_facts_match_the_client_document(cfg):
     assert p["follow_up"]["when_no_reply"] == ["2 hours", "22 hours"]  # free messaging window only
     assert set(p["results"]) == {"in_progress", "interested", "qualified", "confirmed", "junk"} and "categories" not in p
     assert p["agent"]["channels"] == ["WhatsApp", "Web chat"]
-    assert p["business"]["phones"] == ["+91 98870 20529", "+91 91191 76344", "+49 170 9821198"]
+    assert p["business"]["phones"] == ["+91 99820 16222", "+91 91191 76344", "+49 170 9821198"]
 
 
 def test_human_contact_number(cfg):
     h = cfg["pack"]["handover"]["human_contact"]
-    assert h["phone"] == "+91 98870 20529" and h["phone"] in cfg["pack"]["business"]["phones"]
+    assert h["phone"] == "+91 99820 16222" and h["phone"] in cfg["pack"]["business"]["phones"]
     assert len(h["share_when"]) == 2 and h["mention_office_hours"] is False
 
 

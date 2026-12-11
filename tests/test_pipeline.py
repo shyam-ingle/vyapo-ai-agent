@@ -103,14 +103,14 @@ def test_not_met_is_interested_and_shares_number(mb):
     say("something else")
     ld, a, *_ = lead(mb, st["token"])
     assert ld["result"] == "interested" and "must-have not met" in a["result_reason"]
-    assert "98870" in replies()[-1] and not ld["bot_paused"]
+    assert "99820" in replies()[-1] and not ld["bot_paused"]
 
 
 def test_human_request_pauses_bot_and_shares_number(mb):
     say, replies, st = web(mb, FakeLLM([{"programme": "nurse", "escalate": "asks_human"}]))
     say("I want to talk to a person")
     ld, a, *_ = lead(mb, st["token"])
-    assert ld["bot_paused"] == 1 and "98870" in replies()[0]
+    assert ld["bot_paused"] == 1 and "99820" in replies()[0]
     say("hello?")                       # bot is paused: only the one-time acknowledgement
     assert len(replies()) == 2 and replies()[1] == "Your message has been shared with our counsellor."
 
@@ -119,7 +119,7 @@ def test_other_programme_goes_to_a_person(mb):
     say, replies, st = web(mb, FakeLLM([{"programme": "other"}]))
     say("pilot training")
     ld, a, *_ = lead(mb, st["token"])
-    assert ld["bot_paused"] == 1 and a["programme"] == "other" and "98870" in replies()[0]
+    assert ld["bot_paused"] == 1 and a["programme"] == "other" and "99820" in replies()[0]
 
 
 def test_opt_out_confirms_once_then_silent(mb):
@@ -155,7 +155,7 @@ def test_fee_number_must_come_from_the_config(mb):
 def test_model_down_shares_the_human_number(mb):
     say, replies, st = web(mb, FakeLLM(fail=True))
     say("hello")
-    assert "98870" in replies()[0]
+    assert "99820" in replies()[0]
 
 
 def test_bad_reply_is_traced(mb):
@@ -308,9 +308,9 @@ def test_one_unclear_message_asks_again_and_two_in_a_row_share_the_number(mb):
     say, replies, st = web(mb, FakeLLM([{}, {"unclear": True}, {"unclear": True}]))
     say("hello")
     say("tell me info")
-    assert "98870" not in replies()[-1] and "?" in replies()[-1]
+    assert "99820" not in replies()[-1] and "?" in replies()[-1]
     say("hmm")
-    assert "98870" in replies()[-1]
+    assert "99820" in replies()[-1]
 
 
 def test_a_clear_message_ends_the_unclear_run(mb):
@@ -318,7 +318,7 @@ def test_a_clear_message_ends_the_unclear_run(mb):
     say("info?")
     say("hello")
     say("hmm")
-    assert "98870" not in replies()[-1]
+    assert "99820" not in replies()[-1]
 
 
 def test_naming_any_job_marks_the_lead_interested_and_a_greeting_does_not(mb):
@@ -335,4 +335,17 @@ def test_the_website_goes_with_the_number_once_and_only_then(mb):
     say("info")
     assert "fhelios.com" not in replies()[-1]
     say("hmm")
-    assert "98870" in replies()[-1] and replies()[-1].count("www.fhelios.com") == 1
+    assert "99820" in replies()[-1] and replies()[-1].count("www.fhelios.com") == 1
+
+
+def test_a_question_repeated_with_no_answer_goes_to_a_person(mb):
+    say, replies, st = web(mb, FakeLLM([{"programme": "nurse"}, {}, {}, {}]))
+    say("nursing job")
+    say("what")
+    say("I do not know")
+    _, a, *_ = lead(mb, st["token"])
+    assert a["_asked"] == ["nursing_qualification", 2]
+    say("I have not studied")
+    ld, a, *_ = lead(mb, st["token"])
+    assert ld["bot_paused"] == 1 and a["handover_reason"] == "could not answer our question"
+    assert "99820" in replies()[-1] and "?" not in replies()[-1]

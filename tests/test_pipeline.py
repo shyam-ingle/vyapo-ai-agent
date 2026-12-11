@@ -349,3 +349,16 @@ def test_a_question_repeated_with_no_answer_goes_to_a_person(mb):
     ld, a, *_ = lead(mb, st["token"])
     assert ld["bot_paused"] == 1 and a["handover_reason"] == "could not answer our question"
     assert "99820" in replies()[-1] and "?" not in replies()[-1]
+
+
+class ForgetsTheNumber(FakeLLM):
+    def text(self, system, user):
+        super().text(system, user)
+        return "I am Fhelios's AI assistant. That is a fine goal, and a counsellor can guide you."
+
+
+def test_a_reply_that_left_out_the_number_keeps_its_words(mb):
+    say, replies, st = web(mb, ForgetsTheNumber([{"escalate": "asks_human"}]))
+    say("I want to talk to a person")
+    assert "That is a fine goal" in replies()[-1]
+    assert replies()[-1].count("99820 16222") == 1

@@ -15,7 +15,7 @@ Last updated: 2026-12-09
 
 ## Feedback report 1 and follow-up (2026-12-11)
 
-- Approved and live: new team number +91 99820 16222 (config version 9), "Fhelios" in the food production text, a person takes over after a question is repeated twice with nothing new, less repetitive wording (commit `254d93a`; wording not checked with the real model). Item 2 of the report ignored by the owner; item 3 (add the number in code) awaiting a decision.
+- Approved and live: new team number +91 99820 16222 (config version 9), "Fhelios" in the food production text, a person takes over after a question is repeated twice with nothing new, less repetitive wording (commit `254d93a`; wording not checked with the real model). Item 2 of the report ignored by the owner; item 3 fixed: when the model leaves the team number out, code adds it instead of replacing the reply with the fixed line.
 - Follow-up on (`core/followup.py`, config `followup`): once, 10 minutes after our reply, to a lead who sent only their first message; wording per ad, approved by the owner; no model call. Nurse salary from www.fhelios.com (€2,600-2,900 before recognition, €3,000-3,400 after); no food production salary found. The owner removed the 21:00-09:00 rule. This replaces "follow-ups at 2 and 22 hours, not being built now".
 
 ## Warmer handover reply (edtech pack, 2026-12-09)

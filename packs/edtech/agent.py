@@ -45,6 +45,7 @@ def run_turn(ctx: TurnContext) -> TurnOutcome:
         return TurnOutcome(None if problems else reply, answers, d.result, d.pause or bool(problems), detail)
     try:
         reply = compose.compose(ctx.llm, cfg, d, history, said, ctx.contact_name, introduce, u.language)
+        reply = compose.with_number(cfg, d, reply)
         problems = check.check_reply(reply, d, cfg, ctx.new_text, introduce)
     except LLMError as exc:
         problems = [f"model error: {exc}"]

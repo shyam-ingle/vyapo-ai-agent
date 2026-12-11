@@ -1,5 +1,6 @@
 """Compose: the model words the reply; code supplies what it may say and the one question to ask."""
 import json
+import re
 
 from core.llm import LLMError
 from packs.edtech.decide import Decision
@@ -35,6 +36,14 @@ def persona(cfg: dict) -> str:
             f"Tone: {a['tone']} Language: {a['language_rule']} Write plain text, no markdown, no emojis unless the lead uses them.\n"
             "Scope: " + SCOPE + "\n"
             "Style: " + " ".join(a["style"]) + "\nNever: " + "; ".join(g["never"]) + "\nAlways: " + "; ".join(g["always"]))
+
+
+def with_number(cfg: dict, d: Decision, reply: str) -> str:
+    """When the number is to be shared and the model left it out, code adds it, so a good reply is not thrown away."""
+    human = cfg["handover"].get("human_contact")
+    if not (human and d.share_human) or re.sub(r"\D", "", human["phone"]) in re.sub(r"\D", "", reply):
+        return reply
+    return f"{reply}\nYou can reach our team on {human['phone']}."
 
 
 def website(cfg: dict, d: Decision) -> str | None:

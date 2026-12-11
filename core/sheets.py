@@ -1,4 +1,5 @@
 """A business's leads in a Google Sheet: one row per lead, updated in place as its status and answers change.
+A lead that turns junk is taken out of the sheet.
 
 Which statuses are listed and which columns are shown is the business's config (`sheets`). The service account key
 is in the environment, never in the config. The row is found by lead id (a hidden last column), so people may sort,
@@ -9,6 +10,7 @@ import hashlib
 import json
 import logging
 import os
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -30,6 +32,7 @@ CHIPS = {"Interested": ("#DCEBFF", "#1A56B0"), "Qualified": ("#D8F3E3", "#17693A
          "In progress": ("#EDEFF0", "#555B60"), "Junk": ("#FBDADA", "#9B1C1C")}
 HEADER_BG, HEADER_FG, BAND = "#0E7C7B", "#FFFFFF", "#F2F8F8"
 ROWS = 3000                      # rows given the dropdown and formatting
+_writing = threading.Lock()
 
 
 class SheetsError(Exception):
@@ -134,22 +137,24 @@ def send_pending(conn, sender, biz_id: str) -> int:
                     continue
             lead = store.get_lead(r["lead_id"])
             row = build_row(conn, store, config, lead)
-            mine.append((r["lead_id"], r["attempts"] + 1, row, _hash(row)))
+            mine.append((r["lead_id"], r["attempts"] + 1, row, _hash(row), lead["result"] == "junk"))
         if not mine:
             return 0
         conn.release()      # do not hold a pooled connection while Google answers
         error = ""
         try:
             sender.setup(cfg, titles(cfg))
-            where = sender.ids(cfg, len(cfg.columns))
-            updates = {where[row[-1]]: row for _, _, row, _ in mine if row[-1] in where}
-            appends = [row for _, _, row, _ in mine if row[-1] not in where]
-            sender.write(cfg, updates, appends)
+            with _writing:      # a removal moves the rows below it, so row numbers must not go stale in between
+                where = sender.ids(cfg, len(cfg.columns))
+                updates = {where[row[-1]]: row for _, _, row, _, junk in mine if not junk and row[-1] in where}
+                appends = [row for _, _, row, _, junk in mine if not junk and row[-1] not in where]
+                removals = [where[row[-1]] for _, _, row, _, junk in mine if junk and row[-1] in where]
+                sender.write(cfg, updates, appends, removals)
         except SheetsError as exc:
             error = str(exc)
             log.warning("sheet not updated for %s: %s", biz_id, exc)
         with conn:
-            for lead_id, attempts, row, digest in mine:
+            for lead_id, attempts, _, digest, _ in mine:
                 store.finish_sheet_row(lead_id, digest, "synced" if not error
                                        else ("failed" if attempts >= MAX_ATTEMPTS else "pending"), error)
         return 0 if error else len(mine)
@@ -237,7 +242,7 @@ class SheetsSender:
 
     def __init__(self):
         self._session = None
-        self._ready: set[str] = set()
+        self._ready: dict[str, int] = {}     # spreadsheet/tab -> the tab's id
 
     def available(self) -> bool:
         return bool(os.getenv("GOOGLE_SHEETS_CREDENTIALS_JSON") or Path(self._key_path()).is_file())
@@ -295,7 +300,7 @@ class SheetsSender:
             existing = {"rules": len(tab.get("conditionalFormats", [])),
                         "bands": [b["bandedRangeId"] for b in tab.get("bandedRanges", [])]}
             self._call("POST", f"{cfg.spreadsheet_id}:batchUpdate", json={"requests": layout_requests(sheet_id, cfg, existing)})
-        self._ready.add(key)
+        self._ready[key] = sheet_id
 
     @staticmethod
     def _range(cfg, cells: str) -> str:
@@ -307,7 +312,7 @@ class SheetsSender:
         data = self._call("GET", f"{cfg.spreadsheet_id}/values/{self._range(cfg, f'{col}2:{col}')}")
         return {str(v[0]): i + 2 for i, v in enumerate(data.get("values", [])) if v}
 
-    def write(self, cfg, updates: dict[int, list[str]], appends: list[list[str]]) -> None:
+    def write(self, cfg, updates: dict[int, list[str]], appends: list[list[str]], removals: list[int]) -> None:
         last = _col(len(cfg.columns))
         if updates:
             self._call("POST", f"{cfg.spreadsheet_id}/values:batchUpdate", json={"valueInputOption": "USER_ENTERED", "data": [
@@ -316,3 +321,8 @@ class SheetsSender:
             self._call("POST", f"{cfg.spreadsheet_id}/values/{self._range(cfg, 'A1')}:append",
                        params={"valueInputOption": "USER_ENTERED", "insertDataOption": "INSERT_ROWS"},
                        json={"values": [entered(cfg, row) for row in appends]})
+        if removals:        # after the updates, which use the old row numbers; bottom up for the same reason
+            sheet_id = self._ready[f"{cfg.spreadsheet_id}/{cfg.tab}"]
+            self._call("POST", f"{cfg.spreadsheet_id}:batchUpdate", json={"requests": [
+                {"deleteDimension": {"range": {"sheetId": sheet_id, "dimension": "ROWS", "startIndex": r - 1, "endIndex": r}}}
+                for r in sorted(removals, reverse=True)]})

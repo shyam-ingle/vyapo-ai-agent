@@ -32,9 +32,11 @@ class FakeGoogle:
             raise sheets.SheetsError("Google error 403: no access")
         return {r[-1]: i + 2 for i, r in enumerate(self.rows)}
 
-    def write(self, cfg, updates, appends):
+    def write(self, cfg, updates, appends, removals):
         for n, row in updates.items():
             self.rows[n - 2] = row
+        for n in sorted(removals, reverse=True):
+            del self.rows[n - 2]
         self.rows += appends
 
 
@@ -112,9 +114,31 @@ def test_a_change_updates_the_same_row_and_no_change_writes_nothing(mb):
     set_lead(mb, store, lead, "qualified", {**ANSWERS, "experience_years": 5})
     assert push(mb, lead["lead_id"]) == 1
     assert len(mb.state.sheets.rows) == 1 and mb.state.sheets.rows[0][8] == "Qualified"
-    set_lead(mb, store, lead, "junk", ANSWERS)                                 # already listed: the row says so
+
+
+def test_a_listed_lead_that_turns_junk_is_taken_out_and_comes_back_if_revived(mb):
+    a_store, a = lead_of(mb, "wamid.1", "9190001", "A")
+    set_lead(mb, a_store, a, "interested", ANSWERS)
+    push(mb, a["lead_id"])
+    b_store, b = lead_of(mb, "wamid.2", "9190002", "B")
+    set_lead(mb, b_store, b, "interested", ANSWERS)
+    push(mb, b["lead_id"])
+    set_lead(mb, a_store, a, "junk", ANSWERS)
+    push(mb, a["lead_id"])
+    assert [r[-1] for r in mb.state.sheets.rows] == [str(b["lead_id"])]
+    assert push(mb, a["lead_id"]) == 0
+    set_lead(mb, a_store, a, "interested", ANSWERS)
+    push(mb, a["lead_id"])
+    assert sorted(r[-1] for r in mb.state.sheets.rows) == sorted([str(a["lead_id"]), str(b["lead_id"])])
+
+
+def test_a_lead_junked_before_its_row_was_sent_is_never_written(mb):
+    store, lead = lead_of(mb)
+    set_lead(mb, store, lead, "interested", ANSWERS)
+    sheets.queue(mb.state.conn, "mindbiz", lead["lead_id"])
+    set_lead(mb, store, lead, "junk", ANSWERS)
     push(mb, lead["lead_id"])
-    assert mb.state.sheets.rows[0][8] == "Junk" and len(mb.state.sheets.rows) == 1
+    assert mb.state.sheets.rows == [] and store.sheet_row(lead["lead_id"])["status"] == "synced"
 
 
 def test_the_row_is_found_by_lead_id_even_if_the_sheet_was_sorted(mb):

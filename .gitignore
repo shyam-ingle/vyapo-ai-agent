@@ -21,3 +21,6 @@ credentials*.json
 *service-account*.json
 google-credentials.json
 *credentials*.json
+
+# Feedback review runs: lead chats and phone numbers
+/feedback/

@@ -1,11 +1,12 @@
-"""Local setup: python -m core.cli init-db | hash-password | add-business | set-config | set-phone-number-id | add-user | sheets-setup | sheets-sync"""
+"""Local setup: python -m core.cli init-db | hash-password | add-business | set-config | set-phone-number-id | add-user | sheets-setup | sheets-sync | feedback-export"""
 import argparse
 import getpass
 import json
 import os
+from pathlib import Path
 
-from core import auth, businesses, sheets
-from core.config import Settings
+from core import auth, businesses, feedback, sheets
+from core.config import ROOT, Settings
 from core.db import active_backend, connect_for, migrate
 
 
@@ -25,6 +26,8 @@ def main() -> None:
     c.add_argument("--config", required=True)
     sub.add_parser("sheets-setup", help="create or restyle the business's Google Sheet tab").add_argument("--biz-id", required=True)
     sub.add_parser("sheets-sync", help="add every listed lead to the Google Sheet, then update changed ones").add_argument("--biz-id", required=True)
+    f = sub.add_parser("feedback-export", help="gather masked data for the feedback review (reads only)")
+    f.add_argument("--since", help="ISO date; default: since the last run that has a report")
     n = sub.add_parser("set-phone-number-id")
     n.add_argument("--biz-id", required=True)
     n.add_argument("--phone-number-id", required=True)
@@ -46,6 +49,9 @@ def main() -> None:
     print("database:", active_backend(settings))
     if args.cmd == "init-db":
         print("applied:", migrate(conn) or "nothing new")
+    elif args.cmd == "feedback-export":
+        folder = feedback.export(conn, Path(ROOT) / "feedback", args.since)
+        print("written:", folder)
     elif args.cmd == "set-config":
         with open(args.config) as f:
             print("saved config version", businesses.set_config(conn, args.biz_id, json.load(f)))

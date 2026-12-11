@@ -10,8 +10,8 @@ Last updated: 2026-12-09
 - Only the super admin flags replies (facts, tone, other, with a note). Business logins neither see nor set flags.
 - Step 1 built, not committed, not deployed: flag button in the panel and lead status history (`migrations/008_feedback.sql`; history starts at deploy). Tests: 375 pass (the new migration was added to the expected list in `test_web_chat.py`, owner approved). Flag button checked in a local browser.
 - Step 1 committed and deployed (`5233fac`, 2026-12-11).
-- Built, not committed: `python -m core.cli feedback-export` (`core/feedback.py`, reads only, masks names, numbers, emails and links) and the `/feedback` command (`.claude/commands/feedback.md`). Runs are kept in `feedback/` (git-ignored). First run on Supabase on 2026-12-11; report in `feedback/`, awaiting the owner's approval. `.env` points at the local database, so the command sets `USE_LOCAL_DB=false`.
-- Next: apply approved items, then the twice-a-week schedule (Monday and Thursday proposed).
+- Built and committed: `python -m core.cli feedback-export` (`core/feedback.py`, reads only, masks names, numbers, emails and links) and the `/feedback` command (`.claude/commands/feedback.md`). Runs are kept in `feedback/` (git-ignored). First run on Supabase on 2026-12-11; report in `feedback/`, awaiting the owner's approval. `.env` points at the local database, so the command sets `USE_LOCAL_DB=false`.
+- Report 1 applied. Scheduled in the Claude desktop app on the owner's Mac: Monday and Thursday at 10:30 (`vyapo-feedback-loop`).
 
 ## Feedback report 1 and follow-up (2026-12-11)
 

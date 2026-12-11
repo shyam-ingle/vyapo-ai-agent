@@ -195,6 +195,11 @@ class PgConnection:
         return False
 
 
+def make_read_only(conn) -> None:
+    """Refuse writes from here on: for the whole SQLite connection, or the current Postgres transaction."""
+    conn.execute("SET TRANSACTION READ ONLY" if isinstance(conn, PgConnection) else "PRAGMA query_only = ON")
+
+
 # ── connect and migrate ─────────────────────────────────────────────
 class SqliteConnection(sqlite3.Connection):
     target = ""       # which database this is, so caches never mix two of them

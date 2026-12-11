@@ -9,6 +9,10 @@ Multi-tenant, multi-industry WhatsApp lead agent platform. First client: edtech 
 3. [docs/EDTECH_CLIENT.md](docs/EDTECH_CLIENT.md): the first client
 4. [docs/ADMIN_PANEL_REUSE.md](docs/ADMIN_PANEL_REUSE.md): before touching the admin panel
 
+## Feedback loop
+
+When the owner says "run the feedback loop" or "run now", follow [.claude/commands/feedback.md](.claude/commands/feedback.md).
+
 ## Rules
 
 - Keep version 1 simple. Do not add what the first client does not need.

@@ -480,6 +480,25 @@
     </div>
   </div>
 
+  <div id="flag-modal" class="modal-backdrop hidden">
+    <div class="modal-card flag-modal-card" role="dialog" aria-modal="true" aria-labelledby="flag-title">
+      <div class="trace-modal-header">
+        <h3 id="flag-title">Flag this reply</h3>
+        <button type="button" id="flag-close-btn" class="icon-btn" title="Close" aria-label="Close">&times;</button>
+      </div>
+      <div class="flag-options">
+        <label><input type="radio" name="flag-category" value="facts" checked> Facts</label>
+        <label><input type="radio" name="flag-category" value="tone"> Tone</label>
+        <label><input type="radio" name="flag-category" value="other"> Other</label>
+      </div>
+      <textarea id="flag-note" maxlength="1000" rows="3" placeholder="What should it have said? (optional)"></textarea>
+      <div class="flag-actions">
+        <button type="button" id="flag-remove-btn" class="flag-action hidden">Remove flag</button>
+        <button type="button" id="flag-save-btn" class="flag-action primary">Save</button>
+      </div>
+    </div>
+  </div>
+
   <div id="turn-trace-modal" class="modal-backdrop hidden" aria-hidden="true">
     <div class="modal-card trace-modal-card" role="dialog" aria-modal="true" aria-labelledby="turn-trace-title">
       <div class="trace-modal-header">

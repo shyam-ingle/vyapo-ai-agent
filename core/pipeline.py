@@ -57,7 +57,7 @@ def _save_lead(store: BizStore, conn, lead_id: int, **fields) -> None:
     for _ in range(3):
         lead = store.get_lead(lead_id)
         try:
-            store.update_lead(lead_id, lead["version"], **fields)
+            store.update_lead(lead_id, lead["version"], changed_by="agent", **fields)
             conn.commit()
             return
         except StaleVersion:

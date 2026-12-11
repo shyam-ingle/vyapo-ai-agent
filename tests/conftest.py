@@ -31,6 +31,16 @@ def no_real_meta_events(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_real_google(monkeypatch):
+    """Tests must never write to a real Google Sheet, even with a key file in the repo folder."""
+    def refuse(*args, **kwargs):
+        raise AssertionError("a test tried to reach real Google")
+    monkeypatch.setattr("core.sheets.SheetsSender._call", refuse)
+    monkeypatch.setattr("core.sheets.SheetsSender.available", lambda self: False)
+    monkeypatch.delenv("GOOGLE_SHEETS_CREDENTIALS_JSON", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def no_seed_from_env(monkeypatch):
     """A developer's .env may name a seed business; tests build their own."""
     for k in ("VYAPO_SEED_BIZ_ID", "VYAPO_SEED_ADMIN_USERNAME", "VYAPO_SEED_ADMIN_PASSWORD"):

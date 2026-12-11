@@ -236,11 +236,12 @@ class BizStore:
             "SELECT * FROM leads WHERE biz_id = ? ORDER BY lead_id", (self.biz_id,)
         ).fetchall()
 
-    def update_lead(self, lead_id: int, expected_version: int, **fields: Any) -> int:
+    def update_lead(self, lead_id: int, expected_version: int, changed_by: str = "system", **fields: Any) -> int:
         """Versioned save. Raises StaleVersion if someone else saved first. Returns the new version."""
         bad = set(fields) - LEAD_UPDATABLE
         if bad or not fields:
             raise ValueError(f"Cannot update lead fields: {sorted(bad) or 'none given'}")
+        before = self.get_lead(lead_id) if "result" in fields else None
         sets = ", ".join(f"{k} = ?" for k in fields)
         cur = self.conn.execute(
             f"UPDATE leads SET {sets}, version = version + 1, updated_at = ? "
@@ -249,7 +250,42 @@ class BizStore:
         )
         if cur.rowcount == 0:
             raise StaleVersion(f"lead {lead_id} is not at version {expected_version}")
+        # In the same transaction as the save. The version check above means `before` is what was replaced.
+        if before is not None and before["result"] != fields["result"]:
+            self.conn.execute(
+                "INSERT INTO lead_status_history (biz_id, lead_id, from_status, to_status, changed_by, created_at) "
+                "VALUES (?,?,?,?,?,?)",
+                (self.biz_id, lead_id, before["result"], fields["result"], changed_by, now()))
         return expected_version + 1
+
+    def status_history(self, lead_id: int) -> list[sqlite3.Row]:
+        return self.conn.execute(
+            "SELECT * FROM lead_status_history WHERE biz_id = ? AND lead_id = ? ORDER BY history_id",
+            (self.biz_id, lead_id)).fetchall()
+
+    # reply flags
+    def get_message(self, conversation_id: int, message_id: int) -> sqlite3.Row | None:
+        return self.conn.execute(
+            "SELECT * FROM messages WHERE biz_id = ? AND conversation_id = ? AND message_id = ?",
+            (self.biz_id, conversation_id, message_id)).fetchone()
+
+    def set_reply_flag(self, conversation_id: int, message_id: int, category: str, note: str, by: str) -> None:
+        """Flag a reply, or change its flag. A changed flag is open again."""
+        at = now()
+        self.conn.execute(
+            "INSERT INTO reply_flags (biz_id, message_id, conversation_id, category, note, flagged_by, created_at, updated_at) "
+            "VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (biz_id, message_id) DO UPDATE SET category = excluded.category, "
+            "note = excluded.note, flagged_by = excluded.flagged_by, status = 'open', updated_at = excluded.updated_at",
+            (self.biz_id, message_id, conversation_id, category, note, by, at, at))
+
+    def remove_reply_flag(self, conversation_id: int, message_id: int) -> None:
+        self.conn.execute("DELETE FROM reply_flags WHERE biz_id = ? AND conversation_id = ? AND message_id = ?",
+                          (self.biz_id, conversation_id, message_id))
+
+    def reply_flags(self, conversation_id: int) -> dict[int, sqlite3.Row]:
+        rows = self.conn.execute("SELECT * FROM reply_flags WHERE biz_id = ? AND conversation_id = ?",
+                                 (self.biz_id, conversation_id)).fetchall()
+        return {r["message_id"]: r for r in rows}
 
     # traces
     def start_trace(self, wa_message_id: str | None, config_version: int | None, code_version: str,

@@ -5149,3 +5149,14 @@ body {
   line-height: 1.45;
   color: #10201C;
 }
+
+/* Reply flags (super admin) */
+.msg-flag-btn { background: none; border: 0; padding: 2px 6px; margin-bottom: 4px; font-size: 11px; color: #667781; cursor: pointer; }
+.msg-flag-btn.flagged { color: #b45309; font-weight: 600; }
+.flag-modal-card { width: min(92vw, 360px); padding: 16px; }
+.flag-options { display: flex; gap: 16px; margin: 12px 0; }
+#flag-note { width: 100%; box-sizing: border-box; border: 1px solid #d1d7db; border-radius: 8px; padding: 8px; font: inherit; }
+.flag-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.flag-action { border: 1px solid #d1d7db; border-radius: 8px; padding: 8px 14px; background: #fff; color: #111b21; cursor: pointer; }
+.flag-action.primary { background: #00a884; border-color: #00a884; color: #fff; }
+.flag-action.hidden { display: none; }

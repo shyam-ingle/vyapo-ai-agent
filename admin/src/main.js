@@ -2683,6 +2683,12 @@ function renderMessages(history, options = {}) {
         </div>
       </div>
     `);
+    // Sent only to the super admin, and only on the agent's own replies.
+    if (msg.reply_id) {
+      const flagged = msg.flag ? ` flagged` : '';
+      const label = msg.flag ? `Flagged: ${escapeHtml(msg.flag.category)}` : 'Flag reply';
+      htmlParts.push(`<div class="msg-line end"><button type="button" class="msg-flag-btn${flagged}" data-reply-id="${Number(msg.reply_id)}">${label}</button></div>`);
+    }
   });
 
   if (failedSend) {
@@ -2715,6 +2721,58 @@ function renderMessages(history, options = {}) {
   // Render the reply icons we just injected
   createIcons({ icons: { Reply } });
 }
+
+// ── REPLY FLAGS (super admin) ─────────────────────────────────────
+let flagTarget = null; // { sessionId, replyId }
+
+function openFlagModal(replyId) {
+  const msg = activeHistory.find(m => m.reply_id === replyId);
+  if (!msg) return;
+  flagTarget = { sessionId: activeSessionId, replyId };
+  const category = msg.flag?.category || 'facts';
+  document.querySelector(`input[name="flag-category"][value="${category}"]`).checked = true;
+  document.getElementById('flag-note').value = msg.flag?.note || '';
+  document.getElementById('flag-remove-btn').classList.toggle('hidden', !msg.flag);
+  document.getElementById('flag-modal').classList.remove('hidden');
+}
+
+function closeFlagModal() {
+  flagTarget = null;
+  document.getElementById('flag-modal').classList.add('hidden');
+}
+
+async function saveFlag(remove) {
+  if (!flagTarget) return;
+  const { sessionId, replyId } = flagTarget;
+  const category = remove ? '' : document.querySelector('input[name="flag-category"]:checked').value;
+  const note = document.getElementById('flag-note').value.trim();
+  try {
+    const res = await fetch('/admin/reply-flag', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_id: sessionId, reply_id: replyId, category, note })
+    });
+    if (!res.ok) throw new Error();
+  } catch {
+    toast('Could not save the flag ✗');
+    return;
+  }
+  closeFlagModal();
+  const msg = activeSessionId === sessionId && activeHistory.find(m => m.reply_id === replyId);
+  if (msg) {
+    msg.flag = category ? { category, note, status: 'open' } : null;
+    renderMessages(activeHistory);
+  }
+  toast(remove ? 'Flag removed' : 'Reply flagged');
+}
+
+document.getElementById('messages-container').addEventListener('click', e => {
+  const btn = e.target.closest('.msg-flag-btn');
+  if (btn) openFlagModal(Number(btn.dataset.replyId));
+});
+document.getElementById('flag-save-btn').addEventListener('click', () => saveFlag(false));
+document.getElementById('flag-remove-btn').addEventListener('click', () => saveFlag(true));
+document.getElementById('flag-close-btn').addEventListener('click', closeFlagModal);
 
 // ── ACTIONS ───────────────────────────────────────────────────────
 async function sendMessage() {

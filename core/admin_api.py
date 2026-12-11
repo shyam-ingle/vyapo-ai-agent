@@ -80,11 +80,11 @@ def _lead(store: BizStore, conv) -> sqlite3.Row:
     return lead
 
 
-def _save_lead(store: BizStore, conv, **fields) -> None:
+def _save_lead(store: BizStore, conv, user, **fields) -> None:
     for _ in range(3):  # a clash with another save is retried on fresh data
         lead = _lead(store, conv)
         try:
-            store.update_lead(lead["lead_id"], lead["version"], **fields)
+            store.update_lead(lead["lead_id"], lead["version"], changed_by=f"human:{user['username']}", **fields)
             store.conn.commit()
             return
         except StaleVersion:
@@ -94,6 +94,12 @@ def _save_lead(store: BizStore, conv, **fields) -> None:
 
 def _role(direction: str) -> str:
     return "user" if direction == "in" else "assistant"
+
+
+def _is_agent_reply(m) -> bool:
+    if m["direction"] != "out":
+        return False
+    return not json.loads(m["raw_json"] or "{}").get("sent_by", "").startswith("human:")
 
 
 # ── auth ────────────────────────────────────────────────────────────
@@ -226,6 +232,13 @@ def chat(session_id: str, limit: int = 20, offset: int = 0,
                 "created_at": m["created_at"], "message_id": m["wa_message_id"] if m["direction"] == "in" else None,
                 **_ad_of(m)}
                for m in rows]
+    if user["role"] == "super_admin":     # only the super admin sees or sets flags
+        flags = store.reply_flags(conv["conversation_id"])
+        for item, m in zip(history, rows):
+            if _is_agent_reply(m):
+                f = flags.get(m["message_id"])
+                item["reply_id"] = m["message_id"]
+                item["flag"] = {"category": f["category"], "note": f["note"], "status": f["status"]} if f else None
     contact = store.get_contact(conv["contact_id"])
     return {
         "history": history, "has_more": has_more, "source": conv["channel"], "origin": "",
@@ -273,7 +286,7 @@ class SendBody(BaseModel):
 @router.post("/pause")
 def pause(body: PauseBody, user=Depends(current_user), conn: sqlite3.Connection = Depends(get_conn)):
     store, _, _, conv = session_store(conn, user, body.session_id)
-    _save_lead(store, conv, bot_paused=1 if body.paused else 0)
+    _save_lead(store, conv, user, bot_paused=1 if body.paused else 0)
     return {"ok": True, "paused": body.paused}
 
 
@@ -285,7 +298,7 @@ def lead_status(body: StatusBody, request: Request, background: BackgroundTasks,
     if body.status == "confirmed" and not (body.value and 0 < body.value < 1e9):
         raise HTTPException(status_code=400, detail="Enter the amount paid to confirm a lead")
     store, _, _, conv = session_store(conn, user, body.session_id)
-    _save_lead(store, conv, result=body.status)
+    _save_lead(store, conv, user, result=body.status)
     capi.queue(conn, store.biz_id, _lead(store, conv)["lead_id"], body.value)
     sheets.queue(conn, store.biz_id, _lead(store, conv)["lead_id"])
     background.add_task(_send_events, request.app, store.biz_id)
@@ -305,7 +318,7 @@ def _send_events(app, biz_id: str) -> None:
 def lead_remark(body: RemarkBody, request: Request, background: BackgroundTasks, user=Depends(current_user),
                 conn: sqlite3.Connection = Depends(get_conn)):
     store, _, _, conv = session_store(conn, user, body.session_id)
-    _save_lead(store, conv, remark=body.remark.strip()[:2000])
+    _save_lead(store, conv, user, remark=body.remark.strip()[:2000])
     sheets.queue(conn, store.biz_id, _lead(store, conv)["lead_id"])
     background.add_task(_send_events, request.app, store.biz_id)
     return {"ok": True}
@@ -317,7 +330,7 @@ def sales_outcome(body: OutcomeBody, user=Depends(current_user), conn: sqlite3.C
     if not code or len(code) > 60:
         raise HTTPException(status_code=400, detail="Invalid outcome")
     store, _, _, conv = session_store(conn, user, body.session_id)
-    _save_lead(store, conv, outcome=code)
+    _save_lead(store, conv, user, outcome=code)
     return {"ok": True, "outcome": {"outcome_code": code}, "automation": {"state": "recorded"}}
 
 
@@ -349,6 +362,32 @@ def send(body: SendBody, request: Request, user=Depends(current_user), conn: sql
 @router.post("/upload")
 def upload():
     raise HTTPException(status_code=501, detail="Image upload is not available yet")
+
+
+class FlagBody(BaseModel):
+    session_id: str
+    reply_id: int
+    category: str = ""     # facts, tone or other; empty removes the flag
+    note: str = ""
+
+
+@router.post("/reply-flag")
+def reply_flag(body: FlagBody, user=Depends(current_user), conn: sqlite3.Connection = Depends(get_conn)):
+    if user["role"] != "super_admin":
+        raise HTTPException(status_code=403, detail="Only the super admin can flag replies")
+    if body.category not in ("", "facts", "tone", "other"):
+        raise HTTPException(status_code=400, detail="category must be facts, tone or other")
+    store, _, _, conv = session_store(conn, user, body.session_id)
+    message = store.get_message(conv["conversation_id"], body.reply_id)
+    if message is None or not _is_agent_reply(message):
+        raise HTTPException(status_code=404, detail="Agent reply not found")
+    with conn:
+        if body.category:
+            store.set_reply_flag(conv["conversation_id"], body.reply_id, body.category, body.note.strip()[:1000],
+                                 user["username"])
+        else:
+            store.remove_reply_flag(conv["conversation_id"], body.reply_id)
+    return {"ok": True}
 
 
 # ── brief and traces ────────────────────────────────────────────────

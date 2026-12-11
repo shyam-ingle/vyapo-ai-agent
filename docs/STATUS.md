@@ -4,6 +4,13 @@ Last updated: 2026-12-09
 
 **Stage:** Phase 1, the admin back end and the Phase 2 pipeline with the nursing and physiotherapy slice built (not yet committed, not yet tested with a real model). 109 tests pass.
 
+## Feedback loop (owner, 2026-12-11)
+
+- Twice a week, and on demand ("run now"), a Claude Code session reviews flagged replies, new chats and where leads stopped replying, with names and numbers masked. One report; the owner approves item by item. Approval of an item covers its change, commit and push. Model calls for testing wording are still asked for with the count.
+- Only the super admin flags replies (facts, tone, other, with a note). Business logins neither see nor set flags.
+- Step 1 built, not committed, not deployed: flag button in the panel and lead status history (`migrations/008_feedback.sql`; history starts at deploy). Tests: 375 pass (the new migration was added to the expected list in `test_web_chat.py`, owner approved). Flag button checked in a local browser.
+- Next: the script that gathers the review data, then the first report and the twice-a-week schedule.
+
 ## Warmer handover reply (edtech pack, 2026-12-09)
 
 - Owner found the reply to a lead asking for an unlisted service (a food/dairy job seeker who sent a CV) too cold. The `out_of_slice` and `human_number` steps now ask the writer to acknowledge what the lead shared and reassure them before sharing the counsellor's number; the fixed fallbacks are warmer too. Tone only: the flow is unchanged. Checked with one real model call (compose only); the full turn was not run.

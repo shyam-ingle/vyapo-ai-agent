@@ -129,11 +129,19 @@ class SheetsConfig(_Model):
         return self
 
 
+class FollowUpConfig(_Model):
+    """One fixed message to a lead who went quiet after our first reply. `by_ad` picks the text by ad ID."""
+    after_minutes: int = Field(default=10, ge=5, le=1200)
+    text: str = Field(default="", max_length=1000)     # used when the ad has no text of its own; empty = send nothing
+    by_ad: dict[str, str] = {}
+
+
 class BusinessConfig(_Model):
     languages: list[str] = Field(min_length=1)
     whatsapp: WhatsAppConfig
     meta: MetaConfig = MetaConfig()
     sheets: SheetsConfig | None = None      # none = no Google Sheet
+    followup: FollowUpConfig | None = None
     web: WebConfig = WebConfig()
     # Ceiling on paid model calls per UTC day, to limit what abuse of the open chat can cost. 2 calls per message.
     daily_model_calls: int = Field(default=500, ge=0)

@@ -9,7 +9,14 @@ Last updated: 2026-12-09
 - Twice a week, and on demand ("run now"), a Claude Code session reviews flagged replies, new chats and where leads stopped replying, with names and numbers masked. One report; the owner approves item by item. Approval of an item covers its change, commit and push. Model calls for testing wording are still asked for with the count.
 - Only the super admin flags replies (facts, tone, other, with a note). Business logins neither see nor set flags.
 - Step 1 built, not committed, not deployed: flag button in the panel and lead status history (`migrations/008_feedback.sql`; history starts at deploy). Tests: 375 pass (the new migration was added to the expected list in `test_web_chat.py`, owner approved). Flag button checked in a local browser.
-- Next: the script that gathers the review data, then the first report and the twice-a-week schedule.
+- Step 1 committed and deployed (`5233fac`, 2026-12-11).
+- Built, not committed: `python -m core.cli feedback-export` (`core/feedback.py`, reads only, masks names, numbers, emails and links) and the `/feedback` command (`.claude/commands/feedback.md`). Runs are kept in `feedback/` (git-ignored). First run on Supabase on 2026-12-11; report in `feedback/`, awaiting the owner's approval. `.env` points at the local database, so the command sets `USE_LOCAL_DB=false`.
+- Next: apply approved items, then the twice-a-week schedule (Monday and Thursday proposed).
+
+## Feedback report 1 and follow-up (2026-12-11)
+
+- Approved and live: new team number +91 99820 16222 (config version 9), "Fhelios" in the food production text, a person takes over after a question is repeated twice with nothing new, less repetitive wording (commit `254d93a`; wording not checked with the real model). Item 2 of the report ignored by the owner; item 3 (add the number in code) awaiting a decision.
+- Follow-up on (`core/followup.py`, config `followup`): once, 10 minutes after our reply, to a lead who sent only their first message; wording per ad, approved by the owner; no model call. Nurse salary from www.fhelios.com (€2,600-2,900 before recognition, €3,000-3,400 after); no food production salary found. The owner removed the 21:00-09:00 rule. This replaces "follow-ups at 2 and 22 hours, not being built now".
 
 ## Warmer handover reply (edtech pack, 2026-12-09)
 
@@ -108,7 +115,7 @@ Last updated: 2026-12-09
 | Tools | No pricing, availability or booking tools |
 | Unqualified leads | Marked junk |
 | Meta | Lead data goes back through CAPI |
-| Follow-ups | Free messaging window only, no templates. Mindbiz: 2 hours and 22 hours after no reply, no proactive messages 21:00 to 09:00 IST. Not being built now (Phase 4) |
+| Follow-ups | Free messaging window only, no templates. Mindbiz: once, 10 minutes after the first reply, at any hour (changed 2026-12-11) |
 | Handover | A salesperson takes over in the admin panel |
 | Admin panel | Reuse the BKAI Vanika panel |
 | Repository | Build in `vyapo-ai-agent` |

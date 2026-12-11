@@ -1,4 +1,13 @@
 {
+  "followup": {
+    "after_minutes": 10,
+    "text": "",
+    "by_ad": {
+      "120253529252120306": "Physiotherapy jobs in Germany advertise €2,600 to €3,200+ per month (gross, not guaranteed). We give you complete mentorship, including German training, and guide you step by step. Is your degree BPT or MPT?",
+      "120253488981380306": "Nurses in Germany earn about €2,600 to €2,900 per month before recognition and €3,000 to €3,400 after (gross, not guaranteed). We give you complete mentorship, including German training, and guide you step by step. What is your nursing qualification: GNM, B.Sc Nursing or Post-B.Sc?",
+      "120253528876040306": "There are about 100 vacancies in Germany's food production industry. We give you complete mentorship, including German training, and guide you step by step. What is your German level, if any?"
+    }
+  },
   "languages": [
     "English",
     "Hindi",
@@ -580,11 +589,10 @@
     },
     "follow_up": {
       "when_no_reply": [
-        "2 hours",
-        "22 hours"
+        "10 minutes"
       ],
       "whatsapp_rule": "Free messaging window only. No templates.",
-      "quiet_hours": "21:00-09:00 IST for proactive messages; replies stay 24x7"
+      "quiet_hours": "None: follow-ups may be sent at any hour"
     },
     "guardrails": {
       "never": [

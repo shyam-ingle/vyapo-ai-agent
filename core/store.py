@@ -78,6 +78,12 @@ class BizStore:
             "SELECT * FROM conversations WHERE biz_id = ? ORDER BY conversation_id", (self.biz_id,)
         ).fetchall()
 
+    def conversations_active_since(self, since: str) -> list[sqlite3.Row]:
+        """Chats where the lead has written since `since`."""
+        return self.conn.execute(
+            "SELECT * FROM conversations WHERE biz_id = ? AND last_user_message_at >= ?", (self.biz_id, since)
+        ).fetchall()
+
     def get_conversation_by_external(self, channel: str, external_id: str) -> sqlite3.Row | None:
         return self.conn.execute(
             "SELECT c.* FROM conversations c JOIN contacts ct ON ct.biz_id = c.biz_id AND ct.contact_id = c.contact_id "

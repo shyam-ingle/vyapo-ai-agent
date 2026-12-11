@@ -13,7 +13,7 @@ import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
-from core import capi, pipeline, sheets
+from core import capi, followup, pipeline, sheets
 from core.db import connect_for
 from core.store import BizStore
 
@@ -86,7 +86,10 @@ async def lifespan(app):
     timer = threading.Timer(DELAY_SECONDS, recover, args=(app,))
     timer.daemon = True
     timer.start()
+    stop = threading.Event()
+    threading.Thread(target=followup.run_forever, args=(app, stop), daemon=True).start()
     try:
         yield
     finally:
+        stop.set()
         timer.cancel()

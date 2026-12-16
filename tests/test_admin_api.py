@@ -126,6 +126,24 @@ def test_chats_show_only_own_business(api, alpha):
     assert r["guest_name"] == "Anna" and r["last_message"] == "B.Tech" and r["lead_status"] == "in_progress" and r["ai_paused"] is False
 
 
+def test_dashboard_counts_come_from_the_database(api, alpha, conn):
+    seed(api)
+    c = TestClient(api)
+    post(c, payload("PID_A", "9333", "wamid.a3", text="Hello", name="Cara"), "secret-alpha")
+    BizStore(conn, "alpha").conn.execute(
+        "UPDATE leads SET result = 'junk' WHERE biz_id = 'alpha' AND contact_id = (SELECT contact_id FROM contacts WHERE biz_id = 'alpha' AND phone = '9333')")
+    conn.commit()
+    d = alpha.get("/admin/dashboard", params={"since": "2000-01-01T00:00:00Z"}).json()
+    assert d == {"total": 2, "in_progress": 1, "interested": 0, "qualified": 0, "confirmed": 0, "junk": 1}   # beta's chat not counted
+    future = alpha.get("/admin/dashboard", params={"since": "2999-01-01T00:00:00Z"}).json()
+    assert future["total"] == 0
+
+
+def test_dashboard_rejects_bad_time_and_needs_login(api, alpha):
+    assert alpha.get("/admin/dashboard", params={"since": "yesterday"}).status_code == 400
+    assert TestClient(api).get("/admin/dashboard", params={"since": "2000-01-01T00:00:00Z"}).status_code == 401
+
+
 def test_business_user_cannot_pick_another_business(api, alpha):
     seed(api)
     rows = alpha.get("/admin/chats", params={"biz_id": "beta"}).json()  # ignored for business users

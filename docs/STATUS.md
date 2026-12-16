@@ -1,8 +1,14 @@
 # Status
 
-Last updated: 2026-12-09
+Last updated: 2026-12-16
 
 **Stage:** Phase 1, the admin back end and the Phase 2 pipeline with the nursing and physiotherapy slice built (not yet committed, not yet tested with a real model). 109 tests pass.
+
+## Live dashboard counts (2026-12-16, built, not committed, not deployed)
+
+- The dashboard counted only the chats the panel had loaded (25 at a time), so it lagged the real numbers. Now `GET /admin/dashboard?since=...` counts per status in the database (`BizStore.count_chats_by_status`); the panel calls it when the dashboard opens, when the date range changes, and on each 25 s poll while the dashboard is open. The browser sends its own local midnight as `since`.
+- Still counted by last message time (as the inbox filter did), not by when the lead first wrote. Open: owner to say if "Total Leads" should mean leads created in the range instead.
+- Cost: about 100 bytes back per call, against about 10 KB for one inbox poll. Not yet run against Supabase (needs the owner's go-ahead). 388 tests pass.
 
 ## Feedback loop (owner, 2026-12-11)
 

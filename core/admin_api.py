@@ -208,6 +208,23 @@ def chats(limit: int = 25, offset: int = 0, biz_id: str | None = None,
     return out
 
 
+@router.get("/dashboard")
+def dashboard(since: str, biz_id: str | None = None,
+              user=Depends(current_user), conn: sqlite3.Connection = Depends(get_conn)):
+    """Dashboard counts per status for chats active since `since` (an ISO time; the browser sends its local midnight).
+
+    Counted in the database on every call, so the numbers do not depend on how many chats the panel has loaded."""
+    try:
+        start = datetime.fromisoformat(since.replace("Z", "+00:00"))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="since must be an ISO time")
+    if start.tzinfo is None:
+        start = start.replace(tzinfo=timezone.utc)
+    store = store_for(conn, user, biz_id)
+    counts = store.count_chats_by_status(start.astimezone(timezone.utc).isoformat(timespec="seconds"))
+    return {"total": sum(counts.values()), **{s: counts.get(s, 0) for s in STATUSES}}
+
+
 def _ad_of(m) -> dict:
     """The ad or post a lead wrote from: Meta puts it on the first message only. Shown to sales as a note."""
     if m["direction"] != "in" or not m["raw_json"]:

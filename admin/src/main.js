@@ -1598,15 +1598,27 @@ function applyKpiFilter(status) {
   filterChats();
 }
 
-function updateDashboardKPIs() {
-  const currentChats = getChatsInSelectedRange(chats);
-  const count = status => currentChats.filter(c => c.lead_status === status).length;
-  setCount(document.getElementById('kpi-total'), currentChats.length);
-  setCount(document.getElementById('kpi-in_progress'), count('in_progress'));
-  setCount(document.getElementById('kpi-interested'), count('interested'));
-  setCount(document.getElementById('kpi-qualified'), count('qualified'));
-  setCount(document.getElementById('kpi-confirmed'), count('confirmed'));
-  setCount(document.getElementById('kpi-junk'), count('junk'));
+let dashboardRequest = 0;
+
+// The counts come from the database on every call, not from the chats the panel has loaded.
+async function updateDashboardKPIs() {
+  const mine = ++dashboardRequest;            // a slower, older answer must not overwrite a newer one
+  const params = new URLSearchParams({ since: getRangeStartDate(activeDateRange).toISOString() });
+  if (isMasterAdmin && currentBizId) params.set('biz_id', currentBizId);
+  try {
+    const res = await fetch(`/admin/dashboard?${params}`, { cache: 'no-store', signal: AbortSignal.timeout(20000) });
+    if (mine !== dashboardRequest) return;
+    if (res.status === 401 || res.status === 403 || res.status === 404) { handleLogout(); return; }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const d = await res.json();
+    setCount(document.getElementById('kpi-total'), d.total);
+    for (const s of ['in_progress', 'interested', 'qualified', 'confirmed', 'junk']) {
+      setCount(document.getElementById(`kpi-${s}`), d[s] || 0);
+    }
+  } catch (e) {
+    console.error('dashboard failed:', e);
+    toast('Could not refresh the dashboard');
+  }
 }
 
 function openChat(sessionId) {

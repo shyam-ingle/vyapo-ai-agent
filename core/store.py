@@ -109,6 +109,24 @@ class BizStore:
             (self.biz_id, limit, offset),
         ).fetchall()
 
+    def count_chats_by_status(self, since: str) -> dict[str, int]:
+        """Chats with activity (last message, else creation) at or after `since`, counted per lead status.
+
+        Same rule as the inbox's date filter, but counted by the database: a few small rows come back, not every chat."""
+        rows = self.conn.execute(
+            """
+            SELECT COALESCE(l.result, 'in_progress') AS status, COUNT(*) AS n
+            FROM conversations c
+            LEFT JOIN leads l ON l.biz_id = c.biz_id AND l.contact_id = c.contact_id
+            LEFT JOIN messages m ON m.biz_id = c.biz_id AND m.message_id = (
+                SELECT MAX(message_id) FROM messages WHERE biz_id = c.biz_id AND conversation_id = c.conversation_id)
+            WHERE c.biz_id = ? AND COALESCE(m.created_at, c.created_at) >= ?
+            GROUP BY COALESCE(l.result, 'in_progress')
+            """,
+            (self.biz_id, since),
+        ).fetchall()
+        return {r["status"]: r["n"] for r in rows}
+
     def touch_user_message(self, conversation_id: int, at: str) -> None:
         self.conn.execute(
             "UPDATE conversations SET last_user_message_at = ? WHERE biz_id = ? AND conversation_id = ?",

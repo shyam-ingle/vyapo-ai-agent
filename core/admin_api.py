@@ -184,14 +184,15 @@ def create_admin(biz_id: str, body: NewAdminBody, user=Depends(current_user), co
 
 # ── chats ───────────────────────────────────────────────────────────
 @router.get("/chats")
-def chats(limit: int = 25, offset: int = 0, biz_id: str | None = None,
+def chats(limit: int = 25, offset: int = 0, biz_id: str | None = None, search: str = "",
           user=Depends(current_user), conn: sqlite3.Connection = Depends(get_conn)):
     store = store_for(conn, user, biz_id)
     out = []
-    for r in store.list_chat_summaries(max(1, min(limit, 100)), max(0, offset)):
+    for r in store.list_chat_summaries(max(1, min(limit, 100)), max(0, offset), search[:60]):
         out.append({
             "session_id": channels.session_id(store.biz_id, r["channel"], r["external_id"]),
             "guest_name": r["name"],
+            "phone": r["phone"] or "",
             "last_message": (r["last_text"] or (f"[{r['last_type']}]" if r["last_type"] else "")),
             "role": _role(r["last_direction"] or "in"),
             "last_updated": r["last_updated"],

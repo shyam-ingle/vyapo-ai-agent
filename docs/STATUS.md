@@ -4,6 +4,11 @@ Last updated: 2026-12-16
 
 **Stage:** Phase 1, the admin back end and the Phase 2 pipeline with the nursing and physiotherapy slice built (not yet committed, not yet tested with a real model). 109 tests pass.
 
+## Inbox search (2026-12-19, committed, deployment not checked)
+
+- Search only looked at the chats the panel had loaded. Now `GET /admin/chats?search=...` also searches the database, by contact name or phone number (3 characters or more, up to 25 results, own business only). Message text is no longer searched.
+- Checked with made-up data on a temporary local database and in a local browser with a fake server. Not run against Supabase; the test suite was not run.
+
 ## Live dashboard counts (2026-12-16, built, not committed, not deployed)
 
 - The dashboard counted only the chats the panel had loaded (25 at a time), so it lagged the real numbers. Now `GET /admin/dashboard?since=...` counts per status in the database (`BizStore.count_chats_by_status`); the panel calls it when the dashboard opens, when the date range changes, and on each 25 s poll while the dashboard is open. The browser sends its own local midnight as `since`.

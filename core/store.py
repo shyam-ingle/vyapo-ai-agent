@@ -5,6 +5,7 @@ reads and writes chats, leads and traces only through it (the same idea as
 hotel_id in BKAI Vanika, in one place instead of scattered over the app).
 """
 import json
+import re
 import sqlite3
 from typing import Any
 
@@ -90,10 +91,24 @@ class BizStore:
             "WHERE c.biz_id = ? AND ct.channel = ? AND ct.external_id = ?", (self.biz_id, channel, external_id)
         ).fetchone()
 
-    def list_chat_summaries(self, limit: int, offset: int) -> list[sqlite3.Row]:
-        """Inbox rows, newest activity first: contact, lead and the last message."""
+    def list_chat_summaries(self, limit: int, offset: int, search: str = "") -> list[sqlite3.Row]:
+        """Inbox rows, newest activity first: contact, lead and the last message.
+
+        `search` narrows them: a phone number looks at the number, anything else at the contact name.
+        Under 3 characters it is ignored."""
+        where, params = "", ()
+        text = (search or "").strip().lower()
+        if re.fullmatch(r"[\d\s+\-()]+", text):
+            text = re.sub(r"\D", "", text)
+            if len(text) >= 3:
+                where = " AND (ct.phone LIKE ? OR (ct.channel = 'whatsapp' AND ct.external_id LIKE ?))"
+                params = (f"%{text}%", f"%{text}%")
+        else:
+            text = re.sub(r"[%_\\]", "", text)
+            if len(text) >= 3:
+                where, params = " AND LOWER(ct.name) LIKE ?", (f"%{text}%",)
         return self.conn.execute(
-            """
+            f"""
             SELECT ct.channel, ct.external_id, ct.phone, ct.name, l.result, l.bot_paused, l.remark, l.outcome,
                    m.text AS last_text, m.msg_type AS last_type, m.direction AS last_direction,
                    m.created_at AS last_updated
@@ -102,11 +117,11 @@ class BizStore:
             LEFT JOIN leads l ON l.biz_id = c.biz_id AND l.contact_id = c.contact_id
             LEFT JOIN messages m ON m.biz_id = c.biz_id AND m.message_id = (
                 SELECT MAX(message_id) FROM messages WHERE biz_id = c.biz_id AND conversation_id = c.conversation_id)
-            WHERE c.biz_id = ?
+            WHERE c.biz_id = ?{where}
             ORDER BY COALESCE(m.created_at, c.created_at) DESC, c.conversation_id DESC
             LIMIT ? OFFSET ?
             """,
-            (self.biz_id, limit, offset),
+            (self.biz_id, *params, limit, offset),
         ).fetchall()
 
     def count_chats_by_status(self, since: str) -> dict[str, int]:

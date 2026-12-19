@@ -2182,18 +2182,23 @@ async function fetchChats(showToast = false, refresh = false, append = false) {
     if (!res.ok) throw new Error('Request Failed');
 
     const newChats = await res.json();
-    
+    let replaced = false;
+
     if (newChats.length < 25) {
       hasMoreChats = false;
     }
     
     if (append) {
+      // A chat first found by search becomes a normal one when its page loads.
+      const pageIds = new Set(newChats.map(c => c.session_id));
+      chats = chats.filter(c => !(c.from_search && pageIds.has(c.session_id)));
       const existingIds = new Set(chats.map(c => c.session_id));
       const filteredNew = newChats.filter(c => !existingIds.has(c.session_id));
       chats = [...chats, ...filteredNew];
       chatsOffset += newChats.length;
     } else {
       if (chats.length === 0 || refresh) {
+        replaced = true;
         chats = newChats;
         chatsOffset = newChats.length;
       } else {
@@ -2215,6 +2220,8 @@ async function fetchChats(showToast = false, refresh = false, append = false) {
     });
 
     renderChatList();
+    // A fresh list (refresh or business switch) drops earlier search results.
+    if (replaced && chatSearchText()) filterChats();
     renderActionables();
     maybeApplyPendingNotificationRoute(newChats);
     const viewDash = document.getElementById('view-dashboard');
@@ -2360,7 +2367,8 @@ function renderChatList() {
   const list = document.getElementById('chat-list');
   const query = (document.getElementById('chat-search').value || '').toLowerCase().trim();
   const statusFilter = document.getElementById('status-filter').value;
-  const baseChats = activeKpiFilter ? getChatsInSelectedRange(chats) : chats;
+  const pool = query ? chats : chats.filter(c => !c.from_search);
+  const baseChats = activeKpiFilter ? getChatsInSelectedRange(pool) : pool;
   let filtered = baseChats;
   if (chatTabActive === 'marketing') {
     filtered = filtered.filter(c => getOrigin(c) === 'campaign');
@@ -2383,13 +2391,7 @@ function renderChatList() {
   }
 
   if (query) {
-    const digits = query.replace(/[\s+\-()]/g, '');
-    filtered = filtered.filter(c =>
-      c.session_id.toLowerCase().includes(query) ||
-      (digits && c.session_id.replace(/\D/g, '').includes(digits)) ||
-      getGuestName(c).toLowerCase().includes(query) ||
-      c.last_message?.toLowerCase().includes(query)
-    );
+    filtered = filtered.filter(c => chatMatchesSearch(c, query));
   }
   if (statusFilter) {
     filtered = filtered.filter(c => c.lead_status === statusFilter);
@@ -2403,8 +2405,8 @@ function renderChatList() {
     list.innerHTML = `
       <div class="empty-state">
         <i data-lucide="message-circle"></i>
-        <h3>${activeKpiFilter ? 'No leads in this range' : 'No matching leads'}</h3>
-        <p>${activeKpiFilter ? 'Try another date range or clear filters.' : 'Try changing status/search filters.'}</p>
+        <h3>${query && chatSearching ? 'Searching…' : activeKpiFilter ? 'No leads in this range' : 'No matching leads'}</h3>
+        <p>${query ? 'Search by name or phone number, at least 3 characters.' : activeKpiFilter ? 'Try another date range or clear filters.' : 'Try changing status/search filters.'}</p>
       </div>`;
     createIcons({ icons: { 'message-circle': ChatBubbleIcon } });
     return;
@@ -2468,7 +2470,7 @@ function compareChats(a, b) {
 
 function getActionableChats(inputChats = chats) {
   return [...(inputChats || [])]
-    .filter(chat => ['Hot', 'Warm'].includes(chat.hot_label))
+    .filter(chat => !chat.from_search && ['Hot', 'Warm'].includes(chat.hot_label))
     .sort((a, b) => {
       const scoreDelta = Number(b.hot_score || 0) - Number(a.hot_score || 0);
       if (scoreDelta !== 0) return scoreDelta;
@@ -2531,7 +2533,57 @@ function dialChat(sessionId) {
   window.open(`tel:+${phone}`, '_self');
 }
 
-function filterChats() { renderChatList(); }
+// Loaded chats are filtered at once; older ones are then fetched from the database.
+let chatSearchTimer = null;
+let chatSearching = false;
+
+function chatSearchText() {
+  return document.getElementById('chat-search').value.toLowerCase().trim();
+}
+
+function chatSearchUrl(query) {
+  const scope = isMasterAdmin && currentBizId ? `biz_id=${currentBizId}&` : '';
+  return `/admin/chats?${scope}limit=25&search=${encodeURIComponent(query)}`;
+}
+
+function isPhoneSearch(query) {
+  return /^[\d\s+\-()]+$/.test(query);
+}
+
+function chatMatchesSearch(chat, query) {
+  if (isPhoneSearch(query)) {
+    const digits = query.replace(/\D/g, '');
+    return [chat.session_id, chat.phone || ''].some(value => value.replace(/\D/g, '').includes(digits));
+  }
+  return getGuestName(chat).toLowerCase().includes(query);
+}
+
+function filterChats() {
+  clearTimeout(chatSearchTimer);
+  const query = chatSearchText();
+  chatSearching = (isPhoneSearch(query) ? query.replace(/\D/g, '') : query).length >= 3;
+  if (chatSearching) chatSearchTimer = setTimeout(() => searchChats(query), 400);
+  renderChatList();
+}
+
+async function searchChats(query) {
+  const url = chatSearchUrl(query);
+  const isStale = () => url !== chatSearchUrl(chatSearchText());
+  try {
+    const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(20000) });
+    if (!res.ok) throw new Error('Search failed');
+    const found = await res.json();
+    if (isStale()) return;
+    const known = new Set(chats.map(c => c.session_id));
+    // Kept so they can be opened like any chat, but listed only while searching.
+    chats.push(...found.filter(c => !known.has(c.session_id)).map(c => ({ ...c, from_search: true })));
+  } catch {
+    if (isStale()) return;
+    toast('Search failed');
+  }
+  chatSearching = false;
+  renderChatList();
+}
 
 function getPhoneNumberForChat(chat) {
   if (!chat?.session_id) return '';

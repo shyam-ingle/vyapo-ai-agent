@@ -202,9 +202,11 @@ def _decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
     # No service yet and none named: take the one their ad is about. "Not sure" says less than the ad.
     from_ad = next((s for s, ids in cfg.get("ad_ids", {}).items() if ad_id and ad_id in ids), None) \
         or adtext.match(ad_text, cfg.get("ad_keywords", {}))
-    if from_ad and not a.get("programme") and u.programme in (None, S.UNSURE):
+    narrows = S.is_variant(cfg, from_ad, u.programme)     # the ad says which kind of the service they named
+    if from_ad and not a.get("programme") and (u.programme in (None, S.UNSURE) or narrows):
         u = replace(u, programme=from_ad)
-        a["_programme_from_ad"] = True
+        if not narrows:
+            a["_programme_from_ad"] = True
     elif a.get("_programme_from_ad") and (u.programme not in (None, S.UNSURE) or (has_bot_reply and not u.unclear)):
         a.pop("_programme_from_ad")          # the lead named it or answered us: their own interest now
 
@@ -312,8 +314,10 @@ def _decide(cfg: dict, answers: dict, u: Understood, contact_has_name: bool,
         d.lines += [line for line in m_lines if line not in d.lines]
         d.allowed_urls += m_urls
 
-    if d.result == "qualified" and a.get("start_timeline") == "within_6_months" and a.get("agrees_to_call") is True:
-        a["handover_reason"] = "qualified, wants to start within 6 months and agreed to a call"
+    soon = a.get("start_timeline") == "within_6_months"
+    if d.result == "qualified" and a.get("agrees_to_call") is True and (soon or p.get("handover_any_start")):
+        a["handover_reason"] = "qualified, wants to start within 6 months and agreed to a call" if soon \
+            else "qualified and agreed to a call"
         d.step, d.pause, d.why = "handover", True, a["handover_reason"]
         return d
 
@@ -345,6 +349,10 @@ def _advise(cfg: dict, d: Decision, a: dict, human, programme: str, why: str) ->
 def _reassure(d: Decision, a: dict, human, rule: dict) -> Decision:
     """A requirement is not met and the service says what to do: reassure, ask the one question, share the number.
     Asked once; after the answer (or none) the team follows up and the bot keeps answering."""
+    if not rule.get("ask"):                           # nothing to ask: say it once and pass them to the team
+        if not a.get("team_follow_up"):
+            d.lines.append(rule["say"])
+        return _team_follow_up(d, a, human, a["result_reason"])
     if a.get(rule["ask"]) is not None or a.get("_reassured") or a.get("team_follow_up"):
         why = a["result_reason"] + (f"; their goal: {a[rule['ask']]}" if a.get(rule["ask"]) is not None else "")
         return _team_follow_up(d, a, human, why)

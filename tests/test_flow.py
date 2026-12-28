@@ -227,3 +227,51 @@ def test_requirements_met_and_a_call_agreed_makes_a_lead_qualified():
     assert status({"agrees_to_call": True}) == "qualified"
     assert status({}, escalate="asks_human") == "qualified"
     assert status({"agrees_to_call": False}) == "interested"
+
+
+ITALY_HEADLINE = "Master's in Italy at public universities"
+
+
+def italy(*turns, ad_text=ITALY_HEADLINE):
+    """Drives an ad lead through the Italy campaign. Every fixed reply must pass the check."""
+    answers, result, first, d = {}, "in_progress", True, None
+    for output in turns:
+        u = understand.parse(output, PACK)
+        assert not u.rejected, u.rejected
+        d = decide.decide(PACK, answers, u, False, not first, result, ad_text)
+        reply = compose.fallback(PACK, d, first, "")
+        assert check.check_reply(reply, d, PACK, "", first) == [], reply
+        answers, result, first = {**d.answers, "_last_asked": d.ask}, d.result, False
+    return d
+
+
+@pytest.mark.parametrize("opening", [{}, {"programme": "masters"}])
+def test_italy_ad_picks_the_italy_masters_and_asks_the_degree(opening):
+    d = italy(opening)
+    assert d.answers["programme"] == "masters_italy" and d.ask == "education"
+    assert d.lines[0] == "Thank you for your interest in Master's in Italy."
+
+
+def test_italy_lead_who_meets_the_minimum_is_handed_over_whatever_the_start_time():
+    d = italy({}, {"slots": {"education": "bachelor"}, "programme": "masters"}, {"slots": {"italy_marks": "7_or_above"}},
+              {"slots": {"ielts": "not_taken"}}, {"slots": {"subject": "data science"}},
+              {"slots": {"name": "Asha"}}, {"slots": {"city": "Jaipur"}}, {"slots": {"start_timeline": "later"}},
+              {"slots": {"agrees_to_call": True}})
+    assert d.answers["programme"] == "masters_italy"
+    assert d.step == "handover" and d.pause and d.result == "qualified"
+    assert d.answers["handover_reason"] == "qualified and agreed to a call"
+
+
+@pytest.mark.parametrize("slots", [{"education": "class_12"}, {"education": "bachelor", "italy_marks": "below_7"},
+                                   {"education": "bachelor", "italy_marks": "7_or_above", "ielts": "below_6.5"}])
+def test_italy_lead_below_the_minimum_goes_to_the_team_and_is_not_junk(slots):
+    d = italy({}, {"slots": slots})
+    assert d.step == "not_met" and d.share_human and d.result == "interested"
+    assert "team_follow_up" in d.answers and "_suggested" not in d.answers
+    later = italy({}, {"slots": slots}, {})
+    assert not later.lines or not any("minimum" in line for line in later.lines)      # said once only
+
+
+def test_italy_scholarship_question_uses_the_ad_wording_and_fees_are_not_german_course_fees():
+    assert any("up to 100% of tuition" in line for line in italy({}, {"topic": "benefits"}).lines)
+    assert not any("German course" in line for line in italy({}, {"topic": "fees"}).lines)

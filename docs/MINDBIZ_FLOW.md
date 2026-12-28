@@ -33,6 +33,22 @@ Built 2026-12-06 from the whiteboard. Tested with a fake model only; not deploye
 
 Food production needs German B2 or C1 to qualify. Below that (or no German) the agent says "Don't worry, we can help you achieve your dream.", asks "Do you want to study or work in Germany?" and shares the team number, once; then the team follows up and the bot keeps answering (`if_not_met` on the service). Otherwise only education disqualifies (physiotherapy also needs the degree completed or in final year). The other answers are information for the counsellor.
 
+## Master's in Italy campaign (2026-12-19)
+
+Picked by the ad's words ("Master's in Italy", "Study in Italy"), or by ad ID once Mindbiz gives it (`ad_ids.masters_italy`).
+
+1. Which bachelor's degree do you have, or are you completing?
+2. What is your CGPA or percentage so far?
+3. What is your IELTS score, or are you still planning to take it?
+4. Which subject would you like to study?
+
+| Lead | What happens |
+|---|---|
+| Degree done or in final year, 7 CGPA or a percentage, IELTS 6.5 or more, another English test, or not yet taken | Closing questions, then handed over once they agree to a call, whatever the start time |
+| No bachelor's degree, CGPA below 7 or IELTS below 6.5 | Told the minimum, given the team number, team follow-up. Not junk |
+
+A percentage or another English test is left for the counsellor to judge.
+
 ## Suggestions when education does not fit
 
 | Education | Suggest |

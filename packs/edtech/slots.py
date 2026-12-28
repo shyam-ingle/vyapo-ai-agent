@@ -73,11 +73,19 @@ def label(cfg: dict, programme: str) -> str:
     return p.get("label") or p.get("name") or programme
 
 
+def is_variant(cfg: dict, programme: str | None, of: str | None) -> bool:
+    """Whether `programme` is a narrower form of the service or family `of`."""
+    parent = (definition(cfg, programme) or {}).get("variant_of")
+    return bool(parent) and of in (parent, (definition(cfg, parent) or {}).get("group"))
+
+
 def resolve_programme(cfg: dict, claimed: str | None, answers: dict) -> str | None:
     """The service after the lead's latest words. Within a group, the answers pick the variant."""
     current = answers.get("programme")
     if claimed in (None, "unknown"):
         claimed = current
+    if claimed != current and is_variant(cfg, current, claimed):
+        claimed = current                    # "Master's" from a lead already on a narrower Master's service
     p = definition(cfg, claimed)
     group = p.get("group") if p else None
     if not group:

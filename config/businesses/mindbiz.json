@@ -348,6 +348,70 @@
         "materials": "study"
       },
       {
+        "id": "masters_italy",
+        "name": "Master's in Italy at public universities",
+        "label": "Master's in Italy",
+        "variant_of": "masters",
+        "education": "education",
+        "education_question": "Which bachelor's degree do you have, or are you completing?",
+        "accepts": [
+          "bachelor_final",
+          "bachelor",
+          "civil_degree",
+          "nursing",
+          "physio",
+          "dental"
+        ],
+        "ask": [
+          "italy_marks",
+          "ielts",
+          "subject"
+        ],
+        "must_have": [
+          {
+            "slot": "education",
+            "label": "bachelor's degree",
+            "any_of": [
+              "bachelor_final",
+              "bachelor",
+              "civil_degree",
+              "nursing",
+              "physio",
+              "dental"
+            ]
+          },
+          {
+            "slot": "italy_marks",
+            "label": "7 CGPA",
+            "any_of": [
+              "7_or_above",
+              "other_scale"
+            ]
+          },
+          {
+            "slot": "ielts",
+            "label": "IELTS 6.5",
+            "any_of": [
+              "6.5_or_above",
+              "not_taken",
+              "other_test"
+            ]
+          }
+        ],
+        "materials": "masters_italy",
+        "handover_any_start": true,
+        "if_not_met": {
+          "say": "The minimum for this Master's is a bachelor's degree with 7 CGPA and IELTS 6.5. Don't worry, our team can look at other options for you."
+        },
+        "facts": {
+          "about": "Fhelios helps with Master's admissions at public universities in Italy.",
+          "eligibility": "The minimum requirements are a bachelor's degree with 7 CGPA and IELTS 6.5. Criteria vary by programme.",
+          "benefits": "Scholarships can cover up to 100% of tuition. Criteria and awards vary by programme.",
+          "fees": "A counsellor will explain the tuition fees, scholarships and our fee for your programme.",
+          "journey_time": "A counsellor will confirm the intake and application dates for your programme."
+        }
+      },
+      {
         "id": "vocational_dual",
         "name": "Vocational training (Ausbildung) and dual study",
         "ask": [
@@ -543,6 +607,9 @@
         },
         "food_production": {
           "brochure": null
+        },
+        "masters_italy": {
+          "brochure": null
         }
       },
       "if_missing": "Say the team will send it, and flag this in the handover."
@@ -623,6 +690,7 @@
       "knowledge.nurse_salary_gross_per_month"
     ],
     "open_items": [
+      "Italy Master's campaign: ad ID, what 'up to 100% of tuition' covers, living costs, intake and deadlines, universities and courses, Mindbiz's fee, whether 7 CGPA and IELTS 6.5 are strict, other English tests, brochure or webinar link",
       "Agent name",
       "Proof for '500+ professionals trained and placed'",
       "Nurse salary: website says EUR 2,600-2,900 before and 3,000-3,400 after recognition; a live ad says EUR 2,400-3,200. Confirm one version",
@@ -658,6 +726,27 @@
       "action": "Confirm once and stop all messages."
     },
     "slots": {
+      "italy_marks": {
+        "ask": "What is your CGPA or percentage so far?",
+        "kind": "enum",
+        "values": [
+          "7_or_above",
+          "below_7",
+          "other_scale"
+        ],
+        "hint": "their bachelor's marks. 7_or_above or below_7 = a CGPA out of 10; other_scale = a percentage or any other scale"
+      },
+      "ielts": {
+        "ask": "What is your IELTS score, or are you still planning to take it?",
+        "kind": "enum",
+        "values": [
+          "6.5_or_above",
+          "below_6.5",
+          "not_taken",
+          "other_test"
+        ],
+        "hint": "IELTS overall band. not_taken = no score yet; other_test = a different English test such as TOEFL or PTE"
+      },
       "education": {
         "ask": "What is your highest education so far?",
         "kind": "enum",
@@ -960,6 +1049,7 @@
       "physiotherapist": ["120253529252120306"]
     },
     "ad_keywords": {
+      "masters_italy": ["master's in italy", "master’s in italy", "masters in italy", "study in italy"],
       "nurse": ["nurse", "nurses", "nursing", "नर्स", "नर्सिंग"],
       "physiotherapist": ["physiotherapist", "physiotherapists", "physiotherapy", "physio", "फिजियोथेरेपी", "फिजियोथेरेपिस्ट"],
       "dentist": ["dentist", "dentists", "dental", "डेंटिस्ट"],

@@ -71,7 +71,7 @@ class Suggestion(_Strict):
 
 class IfNotMet(_Strict):
     say: str                            # reassurance, said with the team number
-    ask: str                            # the question slot asked next
+    ask: str | None = None              # the question slot asked next; none means the team follows up at once
 
 
 class Programme(_Strict):
@@ -87,6 +87,8 @@ class Programme(_Strict):
     group: str | None = None            # variants of one service, chosen by `when`
     when: dict[str, list[str | bool]] = {}
     priority: str | None = None
+    variant_of: str | None = None       # a narrower form of another service; a lead on it stays on it
+    handover_any_start: bool = False    # hand over once qualified and a call is agreed, whatever the start time
     note: str | None = None
     if_not_met: IfNotMet | None = None   # instead of suggesting from education: reassure, ask, share the number
     facts: dict[str, str] = {}     # approved answers for this programme, by question topic
@@ -179,6 +181,9 @@ class EdtechConfig(_Strict):
         ids = [p.id for p in self.programmes]
         if len(ids) != len(set(ids)):
             raise ValueError("programme ids must be unique")
+        parents = {p.variant_of for p in self.programmes if p.variant_of} - set(ids)
+        if parents:
+            raise ValueError(f"variant_of an unknown programme: {sorted(parents)}")
         topics = {t for p in self.programmes for t in p.facts} - set(TOPICS)
         if topics:
             raise ValueError(f"programme facts for unknown topic: {sorted(topics)}")
@@ -192,7 +197,7 @@ class EdtechConfig(_Strict):
             raise ValueError(f"materials for unknown programme group: {sorted(unknown)}")
         used = {*self.closing_questions, "education", "accept_suggestion"}
         for p in self.programmes:
-            used |= {*p.ask, *(r.slot for r in p.must_have), *p.when, *([p.education] if p.education else []), *([p.if_not_met.ask] if p.if_not_met else [])}
+            used |= {*p.ask, *(r.slot for r in p.must_have), *p.when, *([p.education] if p.education else []), *([p.if_not_met.ask] if p.if_not_met and p.if_not_met.ask else [])}
         if used - set(self.slots):
             raise ValueError(f"questions without a slot definition: {sorted(used - set(self.slots))}")
         services = set(ids) | {p.group for p in self.programmes if p.group}

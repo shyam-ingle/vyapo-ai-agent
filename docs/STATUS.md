@@ -4,7 +4,9 @@ Last updated: 2026-12-28
 
 **Stage:** Phase 1, the admin back end and the Phase 2 pipeline with the nursing and physiotherapy slice built (not yet committed, not yet tested with a real model). 109 tests pass.
 
-## Italy Master's campaign (built 2026-12-19; pushed to main 2026-12-28; config not yet saved, so not live)
+**Version endpoint (2026-12-28):** `GET /version` shows the app version, deployed commit and each active business's config version (public, database read at most once a minute). `GET /health` stays a plain ok with no database read.
+
+## Italy Master's campaign (built 2026-12-19; pushed to main and saved as config version 11 on 2026-12-28; live, not yet tried with a real model)
 
 - New service `masters_italy`. The ad's words ("Master's in Italy", "Study in Italy") pick it; a lead on it stays on it when they just say "Master's". It asks degree, CGPA or percentage, IELTS and subject.
 - Minimum from the ad: bachelor's degree, 7 CGPA, IELTS 6.5. A percentage, another English test or no IELTS yet does not disqualify. Below the minimum: told the minimum, given the team number, followed up by the team; not junk.

@@ -5,6 +5,7 @@ from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 
 from core import admin_api, auth, capi, gateway, llm, recovery, sheets, web_chat
+from core.version import Version
 from core.sender import WhatsAppSender
 from core.config import Settings
 from core.db import connect_for, migrate
@@ -36,7 +37,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/health")
     def health():
-        return {"ok": True}
+        return {"ok": True}     # the host and uptime checks call this often: no database here
+
+    running = Version(settings)
+
+    @app.get("/version")
+    def version():
+        return running.report()
 
     dist = Path(__file__).resolve().parent.parent / "admin" / "dist"
     if dist.is_dir():  # the built panel, served after the API routes
